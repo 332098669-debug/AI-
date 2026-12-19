@@ -578,33 +578,30 @@
   }
 
   /* 登录界面 */
+  // 仅本机测试环境允许未设置密码的账号直接进入；后台改密后立即按新密码校验。
+  function localTestLogin(){ return location.protocol === 'file:' || ['localhost','127.0.0.1','[::1]'].indexOf(location.hostname) >= 0; }
+  async function loginPasswordMatches(name, pwd, hash){
+    if(!validPwd(pwd)) return false;
+    if(hash) return (await pwdHash(name,pwd)) === hash;
+    return localTestLogin();
+  }
   function showLogin(prefillName, mode){
-    loginMode = mode || 'login';
-    var prevPwd = $('loginPwd').value || '';
+    loginMode = 'login';
     var dl = $('nameList');
-    if(dl){
-      dl.innerHTML = '';
-    }
+    if(dl) dl.innerHTML = '';
     $('login').classList.remove('login-hide');
     $('login').hidden = false;
     document.body.classList.add('locked');
     $('loginName').value = prefillName || $('loginName').value || '';
-    $('loginPwd').value = loginMode === 'setpwd' ? prevPwd : '';
+    $('loginPwd').value = localTestLogin() ? '1234' : '';
     $('loginPwd2').value = '';
-    $('loginPwd2Wrap').hidden = loginMode !== 'setpwd';
-    $('loginTitle').textContent = loginMode === 'setpwd' ? '设置你的密码' : '新蔡第七小学教职工管理系统';
-    $('loginSub').textContent = loginMode === 'setpwd'
-      ? '首次初始化，请设置一个 8–16 位数字管理员密码'
-      : '输入你的姓名和密码';
-    $('loginBtn').textContent = loginMode === 'setpwd' ? '设置并进入' : '登录';
-    $('loginBack').hidden = loginMode !== 'setpwd';
-    $('loginTip').textContent = loginMode === 'setpwd'
-      ? '密码只有你自己知道，忘了让管理员重置。'
-      : '首次使用：输入管理员账号 admin，设置并确认自己的密码。普通成员请先由管理员添加并设置密码。';
-    setTimeout(function(){
-      var el = (loginMode === 'setpwd' || $('loginName').value) ? $('loginPwd') : $('loginName');
-      try{ el.focus(); }catch(e){}
-    }, 220);
+    $('loginPwd2Wrap').hidden = true;
+    $('loginTitle').textContent = '新蔡第七小学教职工管理系统';
+    $('loginSub').textContent = '输入姓名和密码';
+    $('loginBtn').textContent = '登录';
+    $('loginBack').hidden = true;
+    $('loginTip').textContent = localTestLogin() ? '本地测试版：默认密码 1234。未改密账号可用 4–16 位数字登录，后台改密后使用新密码。' : '请输入已设置的密码。本地测试请使用 localhost 或直接打开文件。';
+    setTimeout(function(){try{ ($('loginName').value ? $('loginPwd') : $('loginName')).focus(); }catch(e){}},220);
   }
   function hideLogin(){
     var lg = $('login');
@@ -640,27 +637,8 @@
       var ah = adminPwdHash();
       btn.disabled = true;
       try{
-        if(!ah){
-          if(loginMode !== 'setpwd'){ showLogin(name, 'setpwd'); toast('首次初始化，请设置并确认管理员密码'); return; }
-          if(!/^\d{8,16}$/.test(pwd) || /^(\d)\1+$/.test(pwd) || pwd === '12345678'){ toast('管理员首次密码需为 8–16 位数字，避免简单密码'); return; }
-          if(pwd !== ($('loginPwd2').value || '').trim()){ toast('两次密码不一致'); return; }
-          var firstHash = await pwdHash(name.toLowerCase(), pwd);
-          var firstSave = await db.from('app_settings').update({admin_pwd_hash:firstHash}).eq('id',1).select();
-          if(firstSave.error || !firstSave.data || !firstSave.data.length) throw new Error('管理员密码未保存成功');
-          state.settings.adminPwdHash = firstHash;
-          auth = { role: 'admin', memberId: null, name: adminName() };
-          await ensureAdminMember();   /* 1026-12：绑定管理员自己的成员记录 */
-          saveSession(auth);
-          hideLogin();
-          enterApp();
-          /* 1022-37：首次（尚未设过密码）强制改密码，堵住默认凭据 '1234' 漏洞 */
-          toast('管理员密码设置成功');
-          return;
-        }else{
-          var h = await pwdHash(name.toLowerCase(), pwd);
-          if(h !== ah){ toast('密码不对'); return; }
-          auth = { role: 'admin', memberId: null, name: adminName() };
-        }
+        if(!(await loginPasswordMatches(name.toLowerCase(), pwd, ah))){ toast('密码不正确或账号尚未设置密码'); return; }
+        auth = { role: 'admin', memberId: null, name: adminName() };
         await ensureAdminMember();   /* 1026-12：绑定管理员自己的成员记录 */
         saveSession(auth);
         hideLogin();
@@ -691,11 +669,9 @@
     var m = memberByName(name);
     if(!m){ toast('名单里没有「' + name + '」，请让管理员先添加'); return; }
 
-    if(!m.pwdHash){ toast('此账号尚未设置密码，请联系管理员'); return; }
     btn.disabled = true;
     try{
-      var mh = await pwdHash(m.name, pwd);
-      if(mh !== m.pwdHash){ toast('密码不对'); return; }
+      if(!(await loginPasswordMatches(m.name,pwd,m.pwdHash))){ toast('密码不正确或账号尚未设置密码'); return; }
       auth = { role: 'member', memberId: String(m.id), name: m.name };
       saveSession(auth);
       hideLogin();
@@ -6236,22 +6212,8 @@
     var saName = sa.name;
     btn.disabled = true;
     try{
-      if(!sa.pwd_hash){
-        /* 首次登录：当场设置密码并绑定到这个账号 */
-        var sp2 = ($('loginPwd2').value || '').trim();
-        if(!sp2){ showLogin(saName, 'setpwd'); toast('第一次登录，请再输一遍密码完成设置'); return; }
-        if(!validPwd(sp2)){ showLogin(saName, 'setpwd'); toast('请把新密码再输一遍（4–16 位数字）'); return; }
-        if(pwd !== sp2){ showLogin(saName, 'setpwd'); toast('两次密码不一样，重新输一次'); return; }
-        var snh = await pwdHash(saName, pwd);
-        var ur = await db.from('space_accounts').update({ pwd_hash: snh, updated_at: new Date().toISOString() }).eq('id', Number(sa.id)).select();
-        if(ur.error) throw ur.error;
-        sa.pwd_hash = snh;
-        toast('密码已设置，欢迎 ' + saName);
-      }else{
-        var smh = await pwdHash(saName, pwd);
-        if(smh !== sa.pwd_hash){ toast('密码不对'); return; }
-        toast('欢迎回来，' + saName);
-      }
+      if(!(await loginPasswordMatches(saName,pwd,sa.pwd_hash))){ toast('密码不正确或账号尚未设置密码'); return; }
+      toast('欢迎回来，' + saName);
       spaceCtx.id = sa.space_id; spaceCtx.readOnly = false; spaceCtx.label = saName + ' 的子空间';
       await loadAll();
       if(sa.kind === 'member'){
@@ -16768,15 +16730,15 @@
     showDlg(m.name + ' 的登录密码',
       '<p class="hint" style="margin:0 0 12px">' + (m.pwdHash
         ? '已设过密码。忘了就重设一个，他下次用新密码登录。'
-        : '还没设密码，请由管理员为本人设置。') + '</p>'
+        : '尚未改密。本地测试默认密码为 1234。') + '</p>'
       + '<div class="field"><div class="field-label"><span>新密码（4–16 位数字）</span></div>'
       + '<input class="input" id="npwd" inputmode="numeric" maxlength="16" placeholder="例如 1234" autocomplete="off"></div>'
-      + (m.pwdHash ? '<p class="hint" style="margin:8px 0 0">留空 = 暂停该成员登录，直到管理员重新设置密码。</p>' : ''),
+      + (m.pwdHash ? '<p class="hint" style="margin:8px 0 0">留空 = 恢复本机测试默认密码。</p>' : ''),
       async function(){
         var v = ($('npwd').value || '').trim();
         try{
           if(!v){
-            if(!m.pwdHash){ toast('他还没设密码，可以直接让他自己登录设置'); closeDlg(); return; }
+            if(!m.pwdHash){ toast('该成员已使用本机测试默认密码'); closeDlg(); return; }
             var rc = await db.from('members').update({ pwd_hash: null }).eq('id', Number(m.id)).select();
             if(rc.error) throw rc.error;
             m.pwdHash = '';
@@ -16790,7 +16752,7 @@
           if(r.error) throw r.error;
           m.pwdHash = h;
           await reloadQuiet(); renderAll(); closeDlg();
-          toast(m.name + ' 的密码已设为 ' + v);
+          toast(m.name + ' 的密码已更新');
         }catch(e){ toast(errText(e)); }
       });
   }
@@ -21643,7 +21605,7 @@
   })();
 
   /* ---------- 加载与启动 ---------- */
-  var APP_VER = '1219-01';
+  var APP_VER = '1219-02';
   var verEl = $('appVer');
   if(verEl) verEl.textContent = '版本 ' + APP_VER;
   var booting = false;

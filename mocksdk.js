@@ -46,7 +46,19 @@ var WorkBuddyCloud = (function(){
       }
       saveStore();
     }
-    // 名单由管理员在本地导入，不在公开源代码内预置个人信息。
+    // 私有交付包带本地名单；公开仓库只保留空名单。已有成员、密码、回收站记录一律保留。
+    var roster = typeof WB_LOCAL_ROSTER !== 'undefined' ? WB_LOCAL_ROSTER : [];
+    if(Array.isArray(roster) && roster.length && !store.local_roster_v2){
+      var mt = store.t.members || (store.t.members = []);
+      var have = new Set(mt.filter(function(m){return (m.space_id || 'main') === 'main';}).map(function(m){return String(m.name).trim();}));
+      roster.forEach(function(n){
+        n=String(n).trim(); if(!n || have.has(n)) return;
+        mt.push({id:nextId(mt),space_id:'main',name:n,group_name:'',pwd_hash:'',color_idx:mt.length%12,deleted_at:null,created_at:new Date().toISOString()});
+        have.add(n);
+      });
+      store.local_roster_v2 = true;
+      saveStore();
+    }
     return store;
   }
   function saveStore(){
