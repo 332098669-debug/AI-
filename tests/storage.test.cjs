@@ -1,0 +1,21 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const mem=new Map();let fail=false;
+const ctx=vm.createContext({localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>{if(fail)throw new Error('QuotaExceeded');mem.set(k,v)}},console});
+vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../mocksdk.js'),'utf8'),ctx);
+const sdk=ctx.WorkBuddyCloud,db=sdk.createWorkBuddyCloud().database;
+(async()=>{
+ let r=await db.from('app_settings').select('*'); assert.equal(r.data.length,1);
+ assert.equal((await db.from('members').select('*')).data.length,0);
+ r=await db.from('members').insert([{name:'Test A',space_id:'main'},{name:'Test B',space_id:'main'}]).select(); assert.equal(r.data.length,2);
+ assert.equal((await db.from('members').select('*').match({name:'Test A'})).data.length,1);
+ let before=mem.get('wb_local_cloud_v1'); fail=true;
+ r=await db.from('members').update({name:'bad'}).eq('id',1).select(); assert.ok(r.error); assert.equal(mem.get('wb_local_cloud_v1'),before);
+ fail=false; assert.equal((await db.from('members').select('*').eq('id',1).single()).data.name,'Test A');
+ assert.ok((await db.from('members').select('*').single()).error);
+ let snap=sdk.snapshotTables(); let changed=JSON.parse(JSON.stringify(snap));changed.members=[];
+ fail=true; assert.throws(()=>sdk.restoreTables(changed,true));assert.equal(mem.get('wb_local_cloud_v1'),before);
+ fail=false; sdk.restoreTables(changed,true); assert.equal((await db.from('members').select('*')).data.length,0);
+ sdk.restoreTables(snap,true);assert.equal((await db.from('members').select('*')).data.length,2);
+ const invalid=JSON.parse(JSON.stringify(snap)); invalid.members.push(invalid.members[0]); assert.throws(()=>sdk.restoreTables(invalid,true));
+ console.log('SDK tests passed: initial data, insert, match, save rollback, single, atomic restore, validation');
+})().catch(e=>{console.error(e);process.exit(1)});

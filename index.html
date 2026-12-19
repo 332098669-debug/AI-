@@ -1,0 +1,1041 @@
+<!--
+版权声明：©2026
+本系统源码、页面交互、业务逻辑均受著作权保护。
+未经本人书面授权，严禁复制、摘抄、二次分发、修改后商用或内部使用。
+侵权将承担相应民事法律责任。
+-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>新蔡第七小学教职工管理系统</title>
+    <link rel="stylesheet" href="assets/app.css?v=1219-01">
+<style>/* 设置页：右栏已移除，内容区单列铺满 */.st-layout{grid-template-columns:minmax(0,1fr) !important;}</style>
+</head>
+<body>
+
+<div class="login" id="login" hidden>
+  <div class="login-wrap">
+    <div class="login-brand"><span class="login-logo"><svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg"><rect x="16" y="16" width="480" height="480" rx="112" fill="#1E66E6"/><circle cx="256" cy="256" r="178" fill="none" stroke="#FFFFFF" stroke-width="18"/><text x="258" y="308" text-anchor="middle" fill="#FFFFFF" font-size="150" font-weight="700" letter-spacing="2" font-family="&#39;PingFang SC&#39;,&#39;Microsoft YaHei&#39;,&#39;Noto Sans SC&#39;,&#39;Heiti SC&#39;,sans-serif">七小</text></svg></span></div>
+    <h1 class="login-title" id="loginTitle">新蔡第七小学教职工管理系统</h1>
+    <p class="login-sub" id="loginSub">输入你的姓名和密码</p>
+    <div class="field">
+      <div class="field-label"><span>姓名</span></div>
+      <input class="input" id="loginName" placeholder="你的名字，如 张三" autocomplete="off" maxlength="12" list="nameList">
+      <datalist id="nameList"></datalist>
+    </div>
+    <div class="field">
+      <div class="field-label"><span>密码（4–16 位数字）</span></div>
+      <input class="input pwd-mask" id="loginPwd" type="password" maxlength="16" placeholder="····" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <div class="field" id="loginPwd2Wrap" hidden>
+      <div class="field-label"><span>再输一遍确认</span></div>
+      <input class="input pwd-mask" id="loginPwd2" type="password" maxlength="16" placeholder="····" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <button class="btn login-btn" id="loginBtn" data-act="login">登录</button>
+    <button class="link-btn login-back" id="loginBack" data-act="login-back" hidden>← 返回登录</button>
+    <p class="login-tip" id="loginTip">第一次用：姓名填好、密码随便填 4–16 位数字，会提示你设置。</p>
+    <p class="copyright-foot">©2026 版权所有，未经本人允许，禁止复制、转发、二次分发源码以及私自复刻本系统，违者将依法追究责任</p>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <aside id="pcSide">
+    <i class="pc-ind" id="pcInd"></i>
+    <div class="pc-logo"><i><svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg"><rect x="16" y="16" width="480" height="480" rx="112" fill="#1E66E6"/><circle cx="256" cy="256" r="178" fill="none" stroke="#FFFFFF" stroke-width="18"/><text x="258" y="308" text-anchor="middle" fill="#FFFFFF" font-size="150" font-weight="700" letter-spacing="2" font-family="&#39;PingFang SC&#39;,&#39;Microsoft YaHei&#39;,&#39;Noto Sans SC&#39;,&#39;Heiti SC&#39;,sans-serif">七小</text></svg></i><b>新蔡七小管理系统</b></div><button class="pc-bell" id="topBellPc" data-act="notif-open" aria-label="通知"><span class="bell-ico">🔔</span><span class="bell-badge" id="bellBadgePc" hidden>0</span></button>
+    <nav class="pc-nav">
+      <button data-act="pc-go" data-v="notices">工作台</button>
+      <button data-act="pc-go" data-v="stats">数据统计</button>
+      <button data-act="pc-go" data-v="records">打分记录</button>
+      <button data-act="pc-go" data-v="memberhub" data-admin="1">成员权限</button>
+      <button data-act="pc-go" data-v="settings">系统设置</button>
+    </nav>
+    <div class="pc-sep"></div>
+    <div class="pc-groups" id="pcGroups"></div>
+  </aside>
+  <header class="topbar"><button class="bk-back tb-back" id="tbBack" data-act="page-back" data-v="notices" hidden></button><h1 id="pageTitle">统计</h1><button class="top-bell" id="topBell" data-act="notif-open" aria-label="通知"><span class="bell-ico">🔔</span><span class="bell-badge" id="bellBadge" hidden>0</span></button></header>
+  <div class="space-robar" id="spaceRoBar" hidden><span class="space-ro-dot"></span><span>只读查看中：<b id="spaceRoName">子空间</b></span><button class="space-ro-exit" type="button" data-act="sp-exit">退出查看</button></div>
+  <div class="notif-mask" id="notifMask" data-act="notif-close" hidden></div>
+  <div class="notif-panel" id="notifPanel" hidden>
+    <div class="notif-panel-hd"><span>通知</span><button class="notif-close" data-act="notif-close" aria-label="关闭">✕</button></div>
+    <div class="notif-list" id="notifList"></div>
+  </div>
+
+  
+  <main class="main">
+    <section class="page" data-page="stats" id="pageStats"></section>
+
+    
+    <section class="page" data-page="records" id="pageRecords"></section>
+
+    <section class="page admin-only" data-page="memberhub" id="pageMemberHub"></section>
+
+    <section class="page active" data-page="notices" id="pageNotices"></section>
+
+    
+    <section class="page" data-page="attend" id="pageAttend"></section>
+
+    
+    
+    <section class="page" data-page="minutes" id="pageMinutes"></section>
+
+    
+                        <section class="page" data-page="oa" id="pageOa"></section>
+    <section class="page" data-page="tasks" id="pageTasks"></section>
+
+        
+    <section class="page admin-only" data-page="members" id="pageMembers">
+      <div class="sec-title">添加成员</div>
+      <div class="card">
+        <div class="add-row">
+          <input class="input" id="newMember" placeholder="输入姓名，如 张三" maxlength="12" autocomplete="off">
+          <button class="add-btn" data-act="add-member">添加</button>
+          <button class="btn ghost" data-act="import-roster">批量导入</button>
+        </div>
+      </div>
+      <p class="hint" style="margin:8px 4px 0">加完人后，点每个人右侧的分组按钮把人分到组里；选「＋ 新建分组…」可以建新组。点分组里名字后的小 × 可以把人移出分组。统计页和记录页都能按组筛选。</p>
+      <div class="sec-title">分组</div>
+      <div class="card" id="groupList"></div>
+      <div class="card" style="margin-top:10px">
+        <button class="btn ghost" data-act="new-group">＋ 新建分组</button>
+      </div>
+
+      <div class="sec-title">待分配成员 <span class="member-note">（还没进组的人，可分配到任意组）</span></div>
+      <div class="card" id="memberList"></div>
+
+      <div class="sec-title">未设密码 <span class="grp-count" id="pwdNoneCount"></span></div>
+      <div class="card" id="pwdNoneList"></div>
+    </section>
+
+    <section class="page" data-page="members" id="pageMembersTeam"></section>
+
+    <section class="page" data-page="settings" id="pageSettings">
+
+      <div class="st-head">
+        <div>
+          <div class="st-eyebrow">SYSTEM SETTINGS · ADMIN</div>
+          <h1>系统设置</h1>
+          <p class="st-sub">管理打分记录、数据档案和权限边界。</p>
+        </div>
+        <div class="st-head-r">
+          <span class="st-status" id="setSaveStatus"><i></i>配置已保存</span>
+          <button class="st-btn" data-act="set-undo">撤销本次修改</button>
+          <button class="st-btn primary" data-act="set-save-all">保存全部设置</button>
+        </div>
+      </div>
+
+      <div class="st-layout"><div class="st-col">
+
+        
+        
+        <section class="st-panel admin-only">
+          <div class="st-panel-h"><div><h2>业务设置</h2><p>打分、数据和规则设置</p></div><span class="st-badge">管理员</span></div>
+          <div class="st-row" data-act="go-scoreset">
+            <span class="st-ico" style="--tint:#fff0ee;--tone:#bc6658">分</span>
+            <span class="st-main"><b>打分设置</b><p>打分开关、计分项目和记录规则</p></span>
+            <span class="st-val">进入</span><span class="st-chev">›</span>
+          </div>
+          <div class="st-row" data-act="go-datamgmt">
+            <span class="st-ico" style="--tint:#eaf2fb;--tone:#477fbf">数</span>
+            <span class="st-main"><b>数据管理</b><p>导出备份、恢复、回收站和自动备份</p></span>
+            <span class="st-val">可用</span><span class="st-chev">›</span>
+          </div>
+        </section>
+
+        
+        <section class="st-panel admin-only">
+          <div class="st-panel-h"><div><h2>权限与安全</h2><p>限定谁可以管理规则、奖金和数据</p></div><span class="st-badge st-badge-warn">高权限操作</span></div>
+          <div class="st-row" id="toolUserRow" data-act="pick-tool-users">
+            <span class="st-ico" style="--tint:#edf4ff;--tone:#3771c7">管</span>
+            <span class="st-main"><b>指定可管理人员</b><p>勾选哪些组长能进入意见箱和投票后台</p></span>
+            <span class="st-val" id="toolUserDesc">未指定</span><span class="st-chev">›</span>
+          </div>
+          <div class="st-row" id="bonusPermRow" data-act="pick-bonus-editors">
+            <span class="st-ico" style="--tint:#fff3df;--tone:#c58418">奖</span>
+            <span class="st-main"><b>指定奖金核算权限</b><p>指定谁可以修改奖金池和分润比例</p></span>
+            <span class="st-val" id="bonusEditorDesc">未指定</span><span class="st-chev">›</span>
+          </div>
+          <div class="st-row" data-act="go-tool-admin">
+            <span class="st-ico" style="--tint:#f2f3f5;--tone:#7b8796">箱</span>
+            <span class="st-main"><b>意见箱 / 投票后台</b><p>查看意见、回复和投票结果</p></span>
+            <span class="st-val">仅授权管理员</span><span class="st-chev">›</span>
+          </div>
+          <div class="st-row" data-act="go-perms">
+            <span class="st-ico" style="--tint:#f0edff;--tone:#705dce">权</span>
+            <span class="st-main"><b>权限管理</b><p>管理员：全部 · 组长：看本组、代填 · 成员：只填自己</p></span>
+            <span class="st-val">进入</span><span class="st-chev">›</span>
+          </div>
+          <div class="st-row">
+            <span class="st-ico" style="--tint:#eaf7f2;--tone:#279073">代</span>
+            <span class="st-main"><b>组长可替本组代填</b><p>关闭后组长只能填自己的分</p></span>
+            <label class="switch"><input type="checkbox" data-set="leaderCanFill"><span class="track"></span></label>
+          </div>
+        
+          <div class="st-row" data-act="memberhub-go" data-v="members">
+            <span class="st-ico" style="--tint:#eaf7f2;--tone:#279073">员</span>
+            <span class="st-main"><b>成员管理</b><p>添加成员、分组、重置密码和指定管理员</p></span>
+            <span class="st-val">进入</span><span class="st-chev">›</span>
+          </div>
+        </section>
+
+        <section class="st-panel admin-only" id="aiCfgPanel">
+          <div class="st-panel-h"><div><h2>AI 助手</h2><p>配置大模型 API Key 后才能使用 AI 助手</p></div><span class="st-badge" id="aiCfgBadge">未配置</span></div>
+          <div style="padding:4px 20px 18px;display:grid;gap:10px">
+            <div class="ext-sim-item"><span>厂商</span><select class="input" id="aiCfgPreset" style="width:180px"></select></div>
+            <div class="ext-sim-item"><span>接口地址</span><input class="input" id="aiCfgUrl" placeholder="https://api.deepseek.com/v1/chat/completions" style="flex:1"></div>
+            <div class="ext-sim-item"><span>API Key</span><input class="input" id="aiCfgKey" type="password" autocomplete="off" placeholder="sk-…（必填）" style="flex:1"></div>
+            <div class="ext-sim-item"><span>模型名</span><input class="input" id="aiCfgModel" placeholder="如 deepseek-chat" style="width:220px"></div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <button class="st-btn primary" data-act="ai-save-cfg">保存 AI 配置</button>
+              <button class="st-btn" data-act="ai-clear-cfg">清空</button>
+              <span class="hint" id="aiCfgState" style="margin:0">未配置 API Key</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="st-panel">
+          <div class="st-panel-h"><div><h2>个人偏好</h2><p>只影响你自己的显示</p></div></div>
+          <div class="st-plain">
+            <span class="st-ico" style="--tint:#f2f3f5;--tone:#7b8796">字</span>
+            <span class="st-main"><b>字体大小</b><p>按你看得舒服来调，只影响你自己</p></span>
+          </div>
+          <div class="st-fs" id="fsOpts">
+            <button class="fs-chip" data-act="set-fs" data-v="0.9">小</button>
+            <button class="fs-chip" data-act="set-fs" data-v="1">标准</button>
+            <button class="fs-chip" data-act="set-fs" data-v="1.15">大</button>
+            <button class="fs-chip" data-act="set-fs" data-v="1.3">特大</button>
+          </div>
+          <div style="padding:0 20px 16px"><button class="st-btn sm" data-act="set-reset">恢复默认设置</button></div>
+        </section>
+
+        <section class="st-panel">
+          <div class="st-panel-h"><div><h2>当前账号</h2><p>账号与会话</p></div></div>
+          <div class="st-plain">
+            <span id="acctAvatar" style="flex:0 0 auto;display:inline-flex"></span>
+            <span class="st-main"><b id="acctName">—</b><p id="acctRole">—</p></span>
+            <span class="st-acts">
+              <button class="st-btn" data-act="rename-me">改名字</button>
+              <button class="st-btn" data-act="change-pwd">改密码</button>
+            </span>
+          </div>
+          <div class="st-logout"><button class="st-btn danger" data-act="logout">退出登录</button></div>
+        </section>
+
+      </div>
+      </div>
+
+      <div class="st-foot"><span>设置页</span><span id="appVer"></span></div>
+      <p class="copyright-foot">©2026 版权所有，未经本人允许，禁止复制、转发、二次分发源码以及私自复刻本系统，违者将依法追究责任</p>
+
+    </section>
+
+    
+    
+    <style>
+      /* ===== 职级与晋升页（1019-29） ===== */
+      .rk-hero{background:linear-gradient(135deg,#f4f6ff,#fbfaff);border:1px solid #e4e0fb;}
+      .rk-hero-top{display:flex;align-items:center;gap:8px;}
+      .rk-label{font-size:13px;color:#5a6675;}
+      .rk-badge{font-size:12px;font-weight:600;padding:2.5px 10px;border-radius:999px;white-space:nowrap;}
+      .rk-arrow{color:#b9c2cf;font-size:13px;}
+      .rk-need{margin-left:auto;font-size:12px;font-weight:600;color:#b4690e;white-space:nowrap;}
+      .rk-metrics{margin-top:13px;}
+      .rk-metric{margin-bottom:10px;}
+      .rk-metric:last-child{margin-bottom:0;}
+      .rk-metric-top{display:flex;justify-content:space-between;font-size:12.5px;color:#5a6675;margin-bottom:5px;}
+      .rk-metric-val{font-weight:600;}
+      .rk-track{height:8px;border-radius:999px;background:#e9edf4;overflow:hidden;}
+      .rk-fill{height:100%;border-radius:999px;}
+      .rk-tips{margin-top:12px;font-size:12px;color:#8a93a3;line-height:1.6;}
+
+      .rk-row{display:flex;gap:11px;}
+      .rk-rail{flex:0 0 20px;display:flex;justify-content:center;position:relative;}
+      .rk-rail::before{content:'';position:absolute;left:50%;top:14px;bottom:-2px;width:2px;margin-left:-1px;background:#e8edf4;}
+      .rk-row:last-child .rk-rail::before{display:none;}
+      .rk-dot{width:13px;height:13px;border-radius:50%;border:2.5px solid #cfd8e3;background:#fff;margin-top:4px;position:relative;z-index:2;box-sizing:border-box;}
+      .rk-body{flex:1;min-width:0;padding:1px 0 13px;}
+      .rk-row.cur .rk-body,.rk-row.next .rk-body{border-radius:12px;padding:9px 11px 10px;margin-left:-3px;margin-bottom:11px;}
+      .rk-row.cur .rk-body{background:#f2f7ff;border:1px solid #cfe2ff;}
+      .rk-row.next .rk-body{background:#fffaf1;border:1px solid #ffe3b8;}
+      .rk-h{display:flex;align-items:baseline;gap:7px;}
+      .rk-name{font-size:14.5px;font-weight:700;color:#1c2530;}
+      .rk-row.todo .rk-name{color:#98a1b0;}
+      .rk-range{font-size:11.5px;color:#94a0b0;}
+      .rk-sub{font-size:12px;color:#6b7686;margin-top:3px;line-height:1.5;}
+      .rk-row.todo .rk-sub{color:#a8b0bd;}
+      .rk-you{margin-left:auto;font-size:11px;font-weight:600;color:#1677ff;background:#e8f1ff;padding:1.5px 8px;border-radius:999px;white-space:nowrap;}
+      .rk-next-tag{margin-left:auto;font-size:11px;font-weight:600;color:#b4690e;background:#fdf2d0;padding:1.5px 8px;border-radius:999px;white-space:nowrap;}
+
+      /* 1022-01：金字塔树形架构图 */
+      .rk-appt-btn{margin-left:auto;}
+      .rk-toolbar{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 8px;}
+      .rk-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:#6b7686;margin:0 2px 9px;}
+      .rk-lg{display:inline-flex;align-items:center;}
+      .rk-lg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;}
+      .rk-canvas{overflow:hidden;touch-action:none;-webkit-overflow-scrolling:touch;border:1px solid #eceff4;border-radius:12px;background:#fbfcfe;padding:14px;}
+      /* 1022-27：画布内一切文字不可选——按住拖动平移时不再选中文字、弹系统复制菜单 */
+      .rk-canvas,.rk-canvas *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+      .rk-zoom{transform-origin:0 0;will-change:transform;}
+      .otree,.otree ul{list-style:none;margin:0;padding:0;}
+      .otree ul{display:flex;justify-content:center;padding-top:20px;position:relative;}
+      /* 1022-19：补上父节点底部→子横线的居中竖线（原先只有横线，父方框正下方断一截） */
+      .otree ul::before{content:'';position:absolute;top:0;left:50%;width:1.5px;height:20px;background:#c4ccd8;}
+      .otree li{display:flex;flex-direction:column;align-items:center;padding:20px 9px 0;position:relative;}
+      .otree li::before,.otree li::after{content:'';position:absolute;top:0;width:50%;height:20px;border-top:1.5px solid #c4ccd8;}
+      .otree li::before{left:0;border-right:1px solid #c9cfd8;border-radius:8px 0 0 0;}
+      .otree li::after{right:0;border-left:1px solid #c9cfd8;border-radius:0 8px 0 0;}
+      .otree li:only-child::before,.otree li:only-child::after{border-top:none;border-right:none;}
+      .otree li:first-child::before{border:none;}
+      .otree li:last-child::after{border:none;border-radius:0;}
+      .otree>li{display:block;padding:0;}
+      .otree>li::before,.otree>li::after{display:none;}
+      .otree li.collapsed>ul{display:none;}
+      .onode{background:#fff;border:1.5px solid #d3d9e3;border-radius:10px;padding:9px 13px;min-width:110px;text-align:center;position:relative;cursor:pointer;transition:box-shadow .15s,border-color .15s;}
+      .onode:hover{box-shadow:0 2px 10px rgba(20,30,60,.10);}
+      .onode.me{border:1.5px solid #185fa5;box-shadow:0 0 0 3px rgba(24,95,165,.12);}
+      .on-t{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:500;}
+      .on-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;}
+      .on-sub{font-size:11px;color:#8a8f99;margin-top:2px;white-space:nowrap;}
+      .on-chips{margin-top:5px;display:flex;flex-wrap:wrap;gap:4px;justify-content:center;}
+      .on-chip{font-size:11px;padding:1px 8px;border-radius:999px;white-space:nowrap;}
+      /* 1022-19：节点人名胶囊（各人自己的头像底色，白字）+ 段位徽章空槽（xiuApplyNameBadges 自动填图） */
+      .on-name{display:inline-block;color:#fff;font-weight:700;padding:1px 9px;border-radius:999px;white-space:nowrap;line-height:1.45;}
+      .xiu-slot{display:inline-flex;align-items:center;flex:0 0 auto;}
+      .onode-emp{min-width:52px;padding:6px 10px;}
+      .onode-emp .on-t{gap:0;}
+      .onode-emp:hover{box-shadow:0 2px 10px rgba(20,30,60,.10);}
+      .on-fold{font-size:11px;color:#378add;margin-top:5px;cursor:pointer;user-select:none;}
+      .on-fold:hover{text-decoration:underline;}
+      /* 1022-26：「你在这里」挪到左上角，右上角让给【+添加】按钮，避免两个角标重叠 */
+      .on-here{position:absolute;top:-10px;left:-12px;font-size:10px;background:#185fa5;color:#fff;border-radius:999px;padding:1px 7px;white-space:nowrap;}
+      /* 1022-24：节点右上角【+添加】按钮（新增下级节点，管理员可用；必须置于 .onode 内才能贴住框右上角） */
+      .on-add{position:absolute;top:-11px;right:-11px;width:22px;height:22px;border-radius:50%;background:#185fa5;color:#fff;font-size:15px;font-weight:700;line-height:20px;text-align:center;cursor:pointer;box-shadow:0 2px 7px rgba(24,95,165,.35);user-select:none;z-index:5;transition:transform .12s,background .12s;}
+      .on-add:hover{background:#0e4f8f;transform:scale(1.12);}
+      .onode-emp .on-add{width:19px;height:19px;font-size:13px;line-height:17px;top:-9px;right:-9px;}
+      /* 1022-24：弹窗内人员多选胶囊 */
+      .rk-pick-box{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto;border:1px solid #eceff4;border-radius:10px;padding:8px;}
+      .rk-pick{font-size:12px;padding:3px 11px;border-radius:999px;background:var(--pc,#8a94a0);color:#fff;cursor:pointer;user-select:none;opacity:.45;transition:opacity .12s,transform .12s;border:1.5px solid transparent;}
+      .rk-pick.sel{opacity:1;transform:scale(1.04);box-shadow:0 0 0 1.5px #fff,0 0 0 3px var(--pc,#185fa5);}
+      /* 1022-25：部门节点职责灰字（自动换行、左对齐）+ 管理员「改」按钮 */
+      .on-sub-dept{white-space:normal;line-height:1.55;display:flex;align-items:flex-start;gap:6px;text-align:left;}
+      .on-duty{flex:1;min-width:0;}
+      .on-duty-edit{flex:none;font-size:10.5px;color:#9aa3af;border:.5px solid #dde3ec;border-radius:4px;padding:0 5px;line-height:16px;cursor:pointer;user-select:none;background:#fff;}
+      .on-duty-edit:hover{color:#378add;border-color:#378add;}
+      /* 1022-25：+添加 → 部门选择菜单（弹窗内列表） */
+      .rk-dept-list{display:flex;flex-direction:column;gap:2px;}
+      .rk-dept-row{display:flex;flex-direction:column;gap:2px;padding:9px 12px;border-radius:8px;cursor:pointer;transition:background .12s;}
+      .rk-dept-row:hover{background:#f2f7fd;}
+      .rk-dept-row .dn{font-size:13.5px;font-weight:500;color:#26262a;}
+      .rk-dept-row .dd{font-size:11.5px;color:#98a0ae;line-height:1.5;}
+      .rk-dept-custom{border-top:.5px solid #eceff4;margin-top:4px;padding-top:11px;}
+      /* 1022-32：顶部【编辑】按钮（与任命设置同行）、编辑模式工具栏、删除按钮 */
+      .rk-edit-btn{margin-left:auto;}
+      .rk-edit-btn.on{background:#185fa5;color:#fff;border-color:#185fa5;}
+      .rk-tb-acts{display:inline-flex;align-items:center;gap:6px;}
+      .rk-edit-tip{color:#185fa5;font-weight:500;}
+      .rk-sel-n{display:inline-block;min-width:18px;text-align:center;font-size:11px;color:#185fa5;background:#eaf1ff;border-radius:999px;padding:1px 6px;margin-right:2px;}
+      .rk-del-btn{color:#c0392b;border-color:#f0c8c3;}
+      .rk-del-btn:disabled{opacity:.4;}
+      /* 1022-32：编辑模式勾选框（放节点右上角外侧，不遮标题/副标题；不可删节点灰显） */
+      .rk-editing .on-pick{position:absolute;top:-11px;right:16px;width:20px;height:20px;border-radius:6px;border:1.5px solid #185fa5;background:#fff;color:#185fa5;font-size:13px;font-weight:700;line-height:17px;text-align:center;cursor:pointer;user-select:none;z-index:6;transition:background .12s,transform .12s;}
+      .rk-editing .on-pick:hover{transform:scale(1.1);}
+      .rk-editing .on-pick.on{background:#185fa5;color:#fff;}
+      .rk-editing .on-pick.dis{border-color:#d3d9e3;color:#c3c9d3;cursor:not-allowed;}
+      .rk-editing .on-pick.dis:hover{transform:none;}
+      .rk-editing .onode.sel{border-color:#185fa5!important;box-shadow:0 0 0 3px rgba(24,95,165,.16);}
+      .rk-editing .on-add{display:none;}
+      /* 1022-33：画布内交互元素（+号/勾选框/收起）层级提到画布之上，杜绝被任何外部覆盖层遮住点不到 */
+      .rk-canvas .onode{z-index:2;}
+      .rk-canvas .on-add,.rk-canvas .on-pick{z-index:6;}
+      .rk-canvas .on-fold,.rk-canvas .on-duty-edit{z-index:4;}
+      /* 1022-32：弹窗顶部的「唯一选项」提示条 */
+      .rk-kind-bar{display:flex;align-items:center;gap:7px;margin:0 0 10px;padding:8px 11px;border-radius:9px;background:#eaf1ff;}
+      .rk-kind-ico{width:20px;height:20px;border-radius:50%;background:#185fa5;color:#fff;font-size:13px;line-height:20px;text-align:center;flex:0 0 auto;}
+      .rk-kind-t{font-size:13px;font-weight:600;color:#185fa5;}
+
+      /* 1022-01：管理员任命面板 */
+      .rk-appt-mask{position:fixed;inset:0;background:rgba(15,23,42,.42);z-index:60;}
+      .rk-appt-panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,92vw);max-height:82vh;overflow:auto;background:#fff;border-radius:14px;padding:16px 18px;z-index:61;box-shadow:0 12px 40px rgba(15,23,42,.28);}
+      .rk-appt-head{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600;}
+      .rk-appt-list{margin:10px 0;display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow:auto;}
+      .rk-appt-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 10px;border:1px solid #eceff4;border-radius:10px;}
+      .rk-appt-name{font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .rk-appt-sel{font-size:13px;padding:5px 8px;border-radius:8px;border:1px solid #d6dbe4;background:#fff;max-width:140px;}
+      .rk-appt-foot{text-align:right;}
+    </style>
+
+    <section class="page" data-page="bonusc" id="pageBonusCalc"></section>
+
+    
+    
+    
+    
+    
+    <style>
+      /* ===== 冠军奖项记录页（1019-21） ===== */
+      .champ-hero{
+        background:linear-gradient(160deg,#FDF3DC 0%,#FBEAD1 100%);
+        border:1px solid #F2E3C4;border-radius:16px;
+        padding:20px 16px 18px;text-align:center;margin:2px 0 16px;
+      }
+      .champ-cup{width:52px;height:52px;margin:0 auto 8px;border-radius:50%;background:#F2C14E;color:#6b4a00;display:flex;align-items:center;justify-content:center;}
+      .champ-cup svg{width:26px;height:26px;}
+      .champ-hero-name{font-size:19px;font-weight:600;color:#4a3510;line-height:1.3;}
+      .champ-hero-sub{font-size:12px;color:#9c8354;margin-top:4px;line-height:1.5;}
+      .champ-row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-top:1px solid var(--bc-line2,#f0ead9);cursor:pointer;}
+      .champ-row:first-child{border-top:none;}
+      .champ-medal{flex:0 0 auto;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;}
+      .champ-ava{flex:0 0 auto;width:38px;height:38px;border-radius:50%;color:#fff;font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;}
+      .champ-main{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;}
+      .champ-name{font-size:14px;font-weight:500;color:var(--bc-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .champ-sub{font-size:11.5px;color:var(--bc-sub,#8C8880);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .champ-count{flex:0 0 auto;text-align:right;line-height:1.2;}
+      .champ-count b{font-size:17px;font-weight:600;color:#B0895E;}
+      .champ-count i{display:block;font-style:normal;font-size:10.5px;color:var(--bc-hint,#A79F90);}
+      .champ-detail{padding:2px 2px 10px 36px;}
+      .champ-detail-card{border:1px solid #eee2cf;background:#FFFDF7;border-radius:10px;padding:9px 11px;margin-bottom:7px;}
+      .champ-dc-top{display:flex;align-items:center;gap:7px;}
+      .champ-dc-tag{font-size:11px;color:#fff;background:#B0895E;border-radius:7px;padding:2px 7px;line-height:1.4;}
+      .champ-dc-amt{margin-left:auto;font-size:13.5px;font-weight:600;color:#B0895E;}
+      .champ-dc-sub{font-size:11px;color:var(--bc-hint,#A79F90);margin:5px 0 0;line-height:1.5;}
+      /* ===== 优先级颜色标签（1028-02） ===== */
+      .prio-tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:500;line-height:1.5;white-space:nowrap;}
+      .prio-normal{color:#1677ff;background:#e6f4ff;border:0.5px solid #91caff;}
+      .prio-urgent{color:#fa8c16;background:#fff7e6;border:0.5px solid #ffd591;}
+      .prio-vurgent{color:#f5222d;background:#fff1f0;border:0.5px solid #ffa39e;}
+      .prio-low{color:#8c8c8c;background:#fafafa;border:0.5px solid #d9d9d9;}
+      .tk-card-pri{margin-left:4px;display:inline-flex;align-items:center;vertical-align:middle;}
+      /* 表单优先级下拉：每个选项按档位着色 */
+      .tkf-primenu .tk-ed-pri-list span[data-tkpri="非常紧急"]{color:#f5222d;}
+      .tkf-primenu .tk-ed-pri-list span[data-tkpri="紧急"]{color:#fa8c16;}
+      .tkf-primenu .tk-ed-pri-list span[data-tkpri="普通"]{color:#1677ff;}
+      .tkf-primenu .tk-ed-pri-list span[data-tkpri="较低"]{color:#8c8c8c;}
+      /* 选中后按钮文字同步着色（现代浏览器 :has 支持，不支持则回退默认色） */
+      #tkfPriBox:has(span.on[data-tkpri="非常紧急"]) #tkfPriTxt{color:#f5222d;}
+      #tkfPriBox:has(span.on[data-tkpri="紧急"]) #tkfPriTxt{color:#fa8c16;}
+      #tkfPriBox:has(span.on[data-tkpri="普通"]) #tkfPriTxt{color:#1677ff;}
+      #tkfPriBox:has(span.on[data-tkpri="较低"]) #tkfPriTxt{color:#8c8c8c;}
+      /* 1028-05 前置任务：表单「＋ 添加前置任务」蓝色文字入口 */
+      #tkEdHost .tkf-padd:hover{background:#f2f7ff !important;}
+      /* 1028-06：前置任务行 —— 「图标 前置任务 + 标签… + ＋添加前置任务」同行顺排、自然换行 */
+      #tkEdHost .tkf-prevrow .tk-ed-vl{display:flex !important;align-items:flex-start;flex-wrap:wrap;gap:8px;}
+      #tkEdHost .tkf-prevrow .tkf-lb{flex:none;line-height:24px;}
+      #tkEdHost .tkf-prevrow .tkf-multi{flex:1 1 0% !important;width:0;min-width:0;align-items:flex-start;}
+      #tkEdHost .tkf-prevrow .tkf-chips{display:contents !important;}
+      #tkEdHost .tkf-prevrow .tkf-mchip{align-self:center;}
+      /* 1028-05 前置任务：详情页未完成标红并可点击跳转 */
+      .tk-dt-pv.wait{color:#f5222d !important;}
+      .tk-dt-pv.wait i{background:#f5222d !important;}
+      .tk-dt-pv.wait:hover{text-decoration:underline;}
+      .tk-dt-pvst{font-style:normal;font-size:11px;line-height:1;color:#f5222d;background:#fff1f0;border:.5px solid #ffa39e;border-radius:999px;padding:1px 5px;margin-left:2px;flex:none;}
+      /* 1028-19 情报台 · 手机端默认样式（≥900px 在下面单独覆盖，两边互不影响） */
+      .intel-wrap{padding:0 0 24px;}
+      .intel-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin:2px 0 14px;}
+      .intel-head-t{font-size:19px;font-weight:700;color:#0F172A;letter-spacing:.5px;}
+      .intel-head-s{font-size:11.5px;color:#94A3B8;margin-top:5px;}
+      .intel-head-r{display:none;}
+      .intel-pill{font-size:11px;font-weight:600;color:#2563EB;background:#EEF4FF;border-radius:999px;padding:5px 11px;white-space:nowrap;}
+      .intel-pill.ghost{color:#64748B;background:#F1F5F9;}
+      .intel-body{display:block;}
+      .intel-side{margin-top:6px;}
+      .intel-sec-h{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;color:#1E293B;margin:18px 0 10px;}
+      .intel-sec-h i{width:3px;height:13px;border-radius:2px;background:#2563EB;display:inline-block;flex:none;}
+      .intel-sec-n{font-size:11px;font-weight:400;color:#94A3B8;}
+      .intel-tag{display:inline-block;font-size:10.5px;line-height:1;padding:4px 7px;border-radius:5px;font-weight:600;}
+      .it-ai{background:#EEF4FF;color:#2563EB;}
+      .it-tool{background:#ECFAFE;color:#0891B2;}
+      .it-money{background:#FFF4E8;color:#EA580C;}
+      .it-tech{background:#F5F0FF;color:#7C3AED;}
+      .it-ad{background:#FFF1F0;color:#D4380D;border:1px dashed #FFA39E;}
+      .intel-src{color:#94A3B8;font-size:10.5px;}
+      .intel-open{color:#2563EB;font-weight:600;font-size:10.5px;}
+      .intel-hero{display:block;background:#fff;border:1px solid #E8EDF4;border-radius:16px;padding:15px 15px 13px;text-decoration:none;color:inherit;}
+      .intel-hero-no{display:none;}
+      .intel-hero-top{display:flex;align-items:center;gap:6px;margin-bottom:8px;}
+      .intel-hero-time{margin-left:auto;font-size:10.5px;color:#B0BAC9;}
+      .intel-hero-title{font-size:15.5px;font-weight:700;line-height:1.45;color:#0F172A;}
+      .intel-hero-what{font-size:12.5px;line-height:1.7;color:#64748B;margin-top:7px;}
+      .intel-hero-use{font-size:12.5px;line-height:1.7;color:#1E293B;background:#F6F9FF;border-left:2px solid #2563EB;border-radius:0 8px 8px 0;padding:8px 10px;margin-top:9px;}
+      .intel-hero-use b{color:#2563EB;font-weight:600;margin-right:6px;}
+      .intel-hero-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;}
+      .intel-top2{display:block;margin-top:10px;}
+      .intel-top{display:block;background:#fff;border:1px solid #E8EDF4;border-radius:14px;padding:13px 14px;margin-bottom:9px;text-decoration:none;color:inherit;}
+      .intel-top-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+      .intel-top-no{font-size:11px;color:#C9D4E2;font-weight:600;}
+      .intel-top-title{font-size:13.5px;font-weight:700;line-height:1.5;color:#0F172A;}
+      .intel-top-what{font-size:11.5px;line-height:1.65;color:#64748B;margin-top:6px;}
+      .intel-top-use{font-size:11.5px;line-height:1.65;color:#334155;background:#FAFBFD;border-radius:8px;padding:7px 9px;margin-top:8px;}
+      .intel-top-use b{color:#2563EB;font-weight:600;margin-right:5px;}
+      .intel-top-foot{display:flex;justify-content:space-between;margin-top:9px;}
+      .intel-feed{display:block;}
+      .intel-card{display:block;background:#fff;border:1px solid #E8EDF4;border-radius:14px;padding:13px 14px;margin-bottom:9px;text-decoration:none;color:inherit;}
+      .intel-card-hd{display:flex;align-items:center;gap:6px;margin-bottom:7px;}
+      .intel-card-time{margin-left:auto;font-size:10.5px;color:#C2CBD8;}
+      .intel-card-title{font-size:13px;font-weight:600;line-height:1.5;color:#1E293B;}
+      .intel-card-what{font-size:11.5px;line-height:1.65;color:#7C8798;margin-top:5px;}
+      .intel-card-use{font-size:11.5px;line-height:1.65;color:#475569;background:#FAFBFD;border-radius:8px;padding:6px 8px;margin-top:7px;}
+      .intel-card-use b{color:#2563EB;font-weight:600;margin-right:4px;}
+      .intel-card-foot{display:flex;justify-content:space-between;margin-top:8px;}
+      .intel-box{background:#fff;border:1px solid #E8EDF4;border-radius:14px;padding:14px;margin-bottom:11px;}
+      .intel-box-t{font-size:12.5px;font-weight:700;color:#1E293B;display:flex;align-items:center;gap:6px;margin-bottom:11px;}
+      .intel-box-badge{font-size:9.5px;font-weight:500;color:#D4380D;background:#FFF1F0;border-radius:4px;padding:3px 5px;}
+      .intel-cu{padding:10px 0;border-top:1px dashed #EFF3F8;}
+      .intel-cu:first-of-type{border-top:none;padding-top:0;}
+      .intel-cu-t{font-size:12.5px;font-weight:600;color:#1E293B;}
+      .intel-cu-m{display:flex;align-items:center;gap:6px;margin-top:5px;}
+      .intel-cu-since{font-size:10.5px;color:#94A3B8;}
+      .intel-cu-late{font-size:10.5px;color:#D4380D;background:#FFF1F0;border-radius:4px;padding:2px 5px;font-weight:600;}
+      .intel-cu-n{font-size:11px;color:#94A3B8;line-height:1.6;margin-top:5px;}
+      .intel-box-f{font-size:10.5px;color:#A8B2C0;line-height:1.7;margin-top:10px;padding-top:9px;border-top:1px dashed #EFF3F8;}
+      .intel-ask-tip{font-size:11.5px;color:#64748B;line-height:1.7;}
+      .intel-ask-inp{margin-top:9px;border:1px solid #DDE5F0;border-radius:10px;padding:10px 11px;font-size:12px;color:#B0BAC9;background:#FAFBFD;}
+      .intel-ask-ex{font-size:10.5px;color:#B0BAC9;line-height:1.85;margin-top:8px;}
+      .intel-srcrow{display:flex;align-items:baseline;gap:6px;padding:7px 0;border-top:1px dashed #EFF3F8;text-decoration:none;}
+      .intel-srcrow:first-of-type{border-top:none;padding-top:0;}
+      .intel-srcrow-t{font-size:12px;font-weight:600;color:#2563EB;}
+      .intel-srcrow-d{font-size:10.5px;color:#A8B2C0;}
+      .intel-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
+      .intel-tab{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:#64748B;background:#fff;border:1px solid #E8EDF4;border-radius:999px;padding:6px 11px;cursor:pointer;font-family:inherit;}
+      .intel-tab span{font-size:10px;font-weight:500;color:#A8B2C0;}
+      .intel-tab.on{color:#2563EB;background:#EEF4FF;border-color:#BFDBFE;}
+      .intel-tab.on span{color:#2563EB;}
+      .intel-adbox{background:#fff;border:1px solid #FFE0D6;border-radius:14px;padding:13px 14px;}
+      .intel-adbox-hd{display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap;}
+      .intel-adbox-hook{font-size:12.5px;line-height:1.7;color:#1E293B;font-weight:600;background:#FFF8F5;border-radius:8px;padding:8px 10px;}
+      .intel-adbox-row{font-size:11.5px;line-height:1.7;color:#64748B;margin-top:9px;}
+      .intel-adbox-row b{display:block;font-size:10.5px;color:#D4380D;font-weight:600;margin-bottom:3px;}
+      .intel-adbox-row.keep b{color:#2563EB;}
+      .intel-adbox-link{display:inline-block;margin-top:10px;font-size:10.5px;color:#D4380D;font-weight:600;text-decoration:none;}
+      .intel-signs{background:#fff;border:1px solid #E8EDF4;border-radius:14px;padding:13px 14px;margin-top:10px;}
+      .intel-signs-t{font-size:12px;font-weight:700;color:#1E293B;margin-bottom:8px;}
+      .intel-sign{display:flex;gap:7px;font-size:11.5px;line-height:1.65;color:#64748B;padding:5px 0;}
+      .intel-sign span{flex:none;width:15px;height:15px;border-radius:50%;background:#FFF1F0;color:#D4380D;font-size:9.5px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px;}
+      .intel-site{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 0;border-top:1px dashed #EFF3F8;text-decoration:none;}
+      .intel-site:first-of-type{border-top:none;padding-top:0;}
+      .intel-site-t{font-size:12px;font-weight:600;color:#2563EB;}
+      .intel-site-k{flex:none;font-size:9.5px;color:#64748B;background:#F1F5F9;border-radius:4px;padding:2px 5px;}
+      .intel-site-d{flex:1;min-width:96px;font-size:10.5px;color:#A8B2C0;}
+      /* 1028-21 情报台 · 顶部「每日 3 条」提醒块（手机端默认样式） */
+      .it3{background:#fff;border:1px solid #E1EAF6;border-left:3px solid #2563EB;border-radius:14px;padding:14px 14px 4px;margin-bottom:16px;box-shadow:0 6px 20px rgba(37,99,235,.06);}
+      .it3-hd{padding-bottom:11px;border-bottom:1px dashed #EFF3F8;}
+      .it3-eye{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:700;color:#2563EB;background:#EEF4FF;border-radius:999px;padding:4px 9px;letter-spacing:.2px;}
+      .it3-eye i{width:5px;height:5px;border-radius:50%;background:#2563EB;display:inline-block;}
+      .it3-t{font-size:19px;font-weight:700;color:#0F172A;letter-spacing:.5px;margin-top:9px;}
+      .it3-d{font-size:12px;line-height:1.85;color:#64748B;margin-top:6px;}
+      .it3-d b{color:#1E293B;font-weight:600;}
+      .it3-d2{font-size:11px;line-height:1.7;color:#A8B2C0;margin-top:4px;}
+      .it3-d3{font-size:11px;line-height:1.8;color:#94A3B8;margin-top:6px;background:#FAFBFD;border-radius:8px;padding:7px 9px;}
+      .it3-d3 b{color:#059669;font-weight:600;}
+      .it3-d3 b.rum{color:#D4380D;}
+      .intel-v{display:inline-block;font-size:9.5px;line-height:1;font-weight:600;padding:3px 5px;border-radius:4px;white-space:nowrap;}
+      .v-off{background:#ECFDF5;color:#059669;}
+      .v-med{background:#F1F5F9;color:#64748B;}
+      .v-rum{background:#FFF1F0;color:#D4380D;border:1px dashed #FFA39E;}
+      /* 1028-23 热榜块（手机端单列） */
+      .hot-grid{display:block;}
+      .hot-card{background:#fff;border:1px solid #E8EDF4;border-radius:14px;padding:13px 14px;margin-bottom:10px;}
+      .hot-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;}
+      .hot-name{font-size:12.5px;font-weight:700;color:#1E293B;}
+      .hot-date{font-size:10px;color:#C2CBD8;}
+      .hot-list{display:block;}
+      .hot-item{display:flex;align-items:baseline;gap:8px;padding:7px 0;border-top:1px dashed #F2F5FA;text-decoration:none;}
+      .hot-item:first-child{border-top:none;}
+      .hot-no{flex:none;width:15px;font-size:10.5px;font-weight:700;color:#C2CBD8;text-align:center;}
+      .hot-no.top{color:#EA580C;}
+      .hot-t{flex:1;min-width:0;font-size:12px;line-height:1.55;color:#334155;}
+      .hot-h{flex:none;font-size:10px;color:#B0BAC9;}
+      .hot-note{font-size:10.5px;line-height:1.7;color:#A8B2C0;margin-top:9px;padding-top:9px;border-top:1px dashed #EFF3F8;}
+      .hot-miss{font-size:10.5px;line-height:1.75;color:#A8734A;background:#FFFBF5;border:1px dashed #F3DCC5;border-radius:10px;padding:10px 11px;}
+      .intel-fl{display:flex;gap:7px;font-size:11.5px;line-height:1.7;color:#64748B;padding:5px 0;}
+      .intel-fl span{flex:none;width:15px;height:15px;border-radius:50%;background:#EEF4FF;color:#2563EB;font-size:9.5px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px;}
+      /* ===== 1028-24 情报台重构（效率工具情报站）· 手机端默认 ===== */
+      .itc-wrap{padding:0 0 24px;}
+      .itc-head{margin:2px 0 14px;}
+      .itc-head-t{font-size:19px;font-weight:700;color:#0F172A;letter-spacing:.5px;}
+      .itc-head-s{font-size:11.5px;color:#94A3B8;margin-top:5px;line-height:1.7;}
+      /* 1028-26 顶部分类筛选栏（横向滚动，不挤爆） */
+      .itc-catbar{margin:10px 0 2px;}
+      .itc-cats{display:flex;gap:7px;overflow-x:auto;padding:2px 0 9px;-webkit-overflow-scrolling:touch;}
+      .itc-cats::-webkit-scrollbar{display:none;}
+      .itc-cat{font-family:inherit;flex:none;display:flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:#64748B;background:#F6F8FB;border:1px solid #EAEFF6;border-radius:999px;padding:7px 12px;cursor:pointer;white-space:nowrap;}
+      .itc-cat-n{font-size:10px;font-weight:500;color:#A8B2C0;}
+      .itc-cat.on{color:#fff;background:#2563EB;border-color:#2563EB;}
+      .itc-cat.on .itc-cat-n{color:rgba(255,255,255,.78);}
+      .itc-cathint{font-size:10.5px;color:#A8B2C0;line-height:1.6;margin:0 0 6px;}
+      .itc-sec{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;color:#1E293B;margin:18px 0 10px;}
+      .itc-sec i{width:3px;height:13px;border-radius:2px;background:#2563EB;flex:none;}
+      .itc-sec span{font-size:11px;font-weight:400;color:#94A3B8;}
+      .itc-list{display:block;}
+      .itc-card{background:#fff;border:1px solid #E8EDF4;border-radius:12px;padding:14px;margin-bottom:10px;}
+      .itc-card.on{border-color:#93B4F8;box-shadow:0 0 0 2px #EFF4FF;}
+      .itc-card-hd{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;}
+      .itc-tag{font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:5px;}
+      .itc-tag.auto{background:#ECFAFE;color:#0891B2;}
+      .itc-tag.tool{background:#EEF4FF;color:#2563EB;}
+      .itc-v{font-size:9.5px;font-weight:600;padding:3px 5px;border-radius:4px;}
+      .itc-since{margin-left:auto;font-size:10.5px;color:#B0BAC9;}
+      .itc-card-t{font-size:14.5px;font-weight:700;line-height:1.45;color:#0F172A;}
+      .itc-card-val{font-size:12px;line-height:1.7;color:#1E293B;background:#F6F9FF;border-left:2px solid #2563EB;border-radius:0 8px 8px 0;padding:8px 10px;margin-top:9px;}
+      .itc-card-val b{color:#2563EB;font-weight:600;margin-right:5px;}
+      .itc-card-brief{font-size:11.5px;line-height:1.7;color:#7C8798;margin-top:7px;}
+      .itc-card-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px;padding-top:10px;border-top:1px dashed #EFF3F8;}
+      .itc-b{font-family:inherit;font-size:11.5px;line-height:1;color:#334155;background:#fff;border:1px solid #E1E8F2;border-radius:7px;padding:7px 10px;text-decoration:none;cursor:pointer;}
+      .itc-b.ok{color:#2563EB;border-color:#BFDBFE;background:#EEF4FF;}
+      .itc-b.mute{color:#94A3B8;}
+      .itc-b:disabled{opacity:.55;}
+      .itc-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+      .itc-tab{font-family:inherit;display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:#64748B;background:#fff;border:1px solid #E8EDF4;border-radius:999px;padding:6px 11px;cursor:pointer;}
+      .itc-tab span{font-size:10px;font-weight:500;color:#A8B2C0;}
+      .itc-tab.on{color:#2563EB;background:#EEF4FF;border-color:#BFDBFE;}
+      .itc-tab.on span{color:#2563EB;}
+      .itc-box{background:#fff;border:1px solid #E8EDF4;border-radius:12px;padding:14px;margin-bottom:12px;}
+      .itc-box-t{font-size:12.5px;font-weight:700;color:#1E293B;display:flex;align-items:center;gap:6px;margin-bottom:10px;}
+      .itc-box-badge{font-size:9.5px;font-weight:500;color:#D4380D;background:#FFF1F0;border-radius:4px;padding:3px 5px;}
+      .itc-cu{padding:9px 0;border-top:1px dashed #EFF3F8;}
+      .itc-cu:first-of-type{border-top:none;padding-top:0;}
+      .itc-cu-t{font-size:12.5px;font-weight:600;color:#1E293B;}
+      .itc-cu-m{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:10.5px;color:#94A3B8;}
+      .itc-cu-m .late{color:#D4380D;background:#FFF1F0;border-radius:4px;padding:2px 5px;font-weight:600;}
+      .itc-cu-n{font-size:11px;color:#A8B2C0;line-height:1.6;margin-top:5px;}
+      .itc-box-f{font-size:10.5px;color:#A8B2C0;line-height:1.7;margin-top:10px;padding-top:9px;border-top:1px dashed #EFF3F8;}
+      /* 1028-25 趣味标签 + 点子池 + 备注浮层 */
+      .itc-tag.fun{background:#F5F3FF;color:#7C3AED;}
+      .itc-box-cnt{font-size:9.5px;font-weight:600;color:#2563EB;background:#EEF4FF;border-radius:999px;padding:2px 6px;}
+      .itc-idbox{margin-bottom:12px;}
+      .itc-idempty{font-size:11.5px;line-height:1.8;color:#94A3B8;}
+      .itc-idempty b{color:#2563EB;font-weight:600;}
+      .itc-id{padding:9px 0;border-top:1px dashed #EFF3F8;}
+      .itc-id:first-of-type{border-top:none;padding-top:0;}
+      .itc-id-t{font-size:12.5px;font-weight:600;color:#1E293B;line-height:1.5;}
+      .itc-id-n{font-size:11px;line-height:1.65;color:#475569;background:#F6F9FF;border-radius:6px;padding:5px 7px;margin-top:5px;}
+      .itc-id-a{display:flex;align-items:center;gap:10px;margin-top:6px;}
+      .itc-id-a a{font-size:11px;color:#2563EB;text-decoration:none;}
+      .itc-id-del{font-family:inherit;font-size:10.5px;color:#A8B2C0;background:none;border:none;padding:0;cursor:pointer;}
+      .itc-id-del:hover{color:#D4380D;}
+      .itc-pop{display:none;position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(15,23,42,.42);z-index:950;align-items:center;justify-content:center;padding:0 18px;}
+      .itc-pop.open{display:flex;}
+      .itc-pop-b{width:100%;max-width:400px;background:#fff;border-radius:14px;padding:18px 16px 14px;box-shadow:0 16px 40px rgba(15,23,42,.2);}
+      .itc-pop-t{font-size:14px;font-weight:700;color:#0F172A;line-height:1.45;}
+      .itc-pop-s{font-size:11.5px;line-height:1.7;color:#94A3B8;margin-top:6px;}
+      .itc-pop-i{font-family:inherit;width:100%;box-sizing:border-box;font-size:13px;color:#1E293B;border:1px solid #E1E8F2;border-radius:8px;padding:10px 11px;margin-top:11px;outline:none;}
+      .itc-pop-i:focus{border-color:#93B4F8;box-shadow:0 0 0 3px #EFF4FF;}
+      .itc-pop-a{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;}
+      .itc-detail{display:none;background:#fff;border:1px solid #E8EDF4;border-radius:12px;padding:14px;}
+      .itc-dt-hd{padding-bottom:11px;border-bottom:1px dashed #EFF3F8;}
+      .itc-dt-tags{display:flex;flex-wrap:wrap;gap:6px;}
+      .itc-dt-t{font-size:15px;font-weight:700;color:#0F172A;margin-top:8px;line-height:1.45;}
+      .itc-dt-s{font-size:10.5px;color:#94A3B8;margin-top:6px;}
+      .itc-dt-k{font-size:11.5px;font-weight:700;color:#2563EB;margin:13px 0 6px;}
+      .itc-dt-v{font-size:12px;line-height:1.75;color:#334155;}
+      .itc-dt-scenes{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;}
+      .itc-dt-scenes span{font-size:10.5px;color:#64748B;background:#F5F7FB;border-radius:5px;padding:4px 7px;}
+      .itc-gates{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;}
+      .itc-gate{font-size:10.5px;font-weight:600;border-radius:6px;padding:6px 9px;}
+      .itc-gate.y{color:#059669;background:#ECFDF5;}
+      .itc-gate.n{color:#B45309;background:#FFFBEB;}
+      .itc-dt-ul{margin:0;padding-left:16px;}
+      .itc-dt-ul li{font-size:11.5px;line-height:1.75;color:#475569;margin-bottom:3px;}
+      .itc-dt-fit{font-size:11.5px;line-height:1.7;color:#334155;background:#F6F9FF;border-radius:7px;padding:7px 9px;margin-bottom:6px;}
+      .itc-dt-fit b{display:block;font-size:10px;color:#2563EB;margin-bottom:2px;}
+      .itc-dt-fit.no{background:#FAFBFD;}
+      .itc-dt-fit.no b{color:#94A3B8;}
+      .itc-dt-risk{font-size:11.5px;line-height:1.7;color:#9A3412;background:#FFF7ED;border:1px dashed #FED7AA;border-radius:7px;padding:8px 9px;}
+      .itc-dt-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:13px;padding-top:11px;border-top:1px dashed #EFF3F8;}
+      .itc-empty{font-size:12px;line-height:1.85;color:#94A3B8;text-align:center;padding:22px 6px;}
+      .itc-empty b{display:block;color:#334155;font-size:13px;margin-bottom:5px;}
+      .itc-mask{display:none;position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(15,23,42,.42);z-index:900;}
+      .itc-mask.open{display:block;}
+      .itc-sheet{display:none;position:fixed;left:0;right:0;bottom:0;max-height:86vh;overflow:auto;background:#fff;border-radius:16px 16px 0 0;z-index:901;padding:16px 14px 26px;box-shadow:0 -8px 30px rgba(15,23,42,.16);}
+      .itc-sheet.open{display:block;}
+      @media (min-width:900px){
+        .itc-wrap{padding:0 0 34px;}
+        .itc-head-t{font-size:23px;letter-spacing:.6px;}
+        .itc-head-s{font-size:12.5px;margin-top:6px;max-width:760px;}
+        .itc-catbar{margin:14px 0 2px;}
+        .itc-cats{gap:8px;padding-bottom:10px;}
+        .itc-cat{font-size:12.5px;padding:7px 14px;}
+        .itc-cat:hover{color:#2563EB;border-color:#BFDBFE;}
+        .itc-cat.on:hover{color:#fff;border-color:#2563EB;}
+        .itc-cathint{font-size:11px;}
+        .itc-body{display:grid;grid-template-columns:minmax(0,1fr) 352px;gap:22px;align-items:start;}
+        .itc-sec{margin:22px 0 12px;font-size:14px;}
+        .itc-card{padding:16px 18px;}
+        .itc-card-t{font-size:15.5px;}
+        .itc-card-val{font-size:12.5px;padding:9px 12px;}
+        .itc-card-brief{font-size:12px;}
+        .itc-list.sm{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;}
+        .itc-list.sm .itc-card{margin-bottom:0;}
+        .itc-detail{display:block;position:sticky;top:12px;max-height:calc(100vh - 88px);overflow:auto;padding:16px 18px;}
+        .itc-dt-t{font-size:16px;}
+        .itc-sheet,.itc-mask{display:none !important;}
+      }
+      .it3-meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:10.5px;color:#B0BAC9;margin-top:8px;}
+      .it3-sep{color:#DCE3EC;}
+      .it3-list{display:block;}
+      .it3-row{display:block;padding:12px 0;border-bottom:1px dashed #EFF3F8;text-decoration:none;color:inherit;}
+      .it3-row:last-child{border-bottom:none;}
+      .it3-row-hd{display:flex;align-items:center;gap:6px;margin-bottom:7px;}
+      .it3-no{font-size:11px;font-weight:600;color:#C9D4E2;letter-spacing:.5px;}
+      .it3-slot-t{font-size:10px;font-weight:700;padding:3px 7px;border-radius:5px;white-space:nowrap;}
+      .it3-new{background:#EEF4FF;color:#2563EB;}
+      .it3-update{background:#ECFAFE;color:#0891B2;}
+      .it3-money{background:#FFF4E8;color:#EA580C;}
+      .it3-time{margin-left:auto;font-size:10px;color:#C2CBD8;}
+      .it3-bd{min-width:0;}
+      .it3-row-t{font-size:13.5px;font-weight:700;line-height:1.5;color:#0F172A;}
+      .it3-row-w{font-size:11.5px;line-height:1.65;color:#7C8798;margin-top:5px;}
+      .it3-row-u{font-size:11.5px;line-height:1.65;color:#1E293B;background:#F6F9FF;border-left:2px solid #2563EB;border-radius:0 8px 8px 0;padding:7px 9px;margin-top:7px;}
+      .it3-row-u b{color:#2563EB;font-weight:600;margin-right:5px;}
+      .it3-row-f{display:flex;justify-content:space-between;align-items:center;margin-top:7px;}
+      .it3-foot{font-size:10.5px;color:#A8B2C0;line-height:1.7;padding:10px 0 11px;border-top:1px dashed #EFF3F8;}
+      /* 1028-21 电脑端：左侧序号 + 位置标签成一列，正文右移，不拉成一条长线 */
+      @media (min-width:900px){
+        .it3{padding:22px 26px 6px;margin-bottom:20px;}
+        .it3-eye{font-size:10.5px;padding:5px 10px;}
+        .it3-t{font-size:25px;margin-top:12px;letter-spacing:.8px;}
+        .it3-d{font-size:13px;line-height:1.85;max-width:820px;}
+        .it3-d2{font-size:11.5px;margin-top:5px;}
+        .it3-meta{font-size:11px;margin-top:10px;}
+        .it3-row{display:grid;grid-template-columns:132px minmax(0,1fr);gap:18px;align-items:start;padding:17px 0;transition:background .15s;}
+        .it3-row:hover{background:#FAFCFF;}
+        .it3-row-hd{display:block;margin-bottom:0;}
+        .it3-no{display:block;font-size:30px;font-weight:200;color:#DCE4F0;line-height:1;letter-spacing:-1px;margin-bottom:9px;}
+        .it3-slot-t{display:inline-block;font-size:10.5px;}
+        .it3-time{display:block;margin:7px 0 0;font-size:10.5px;}
+        .it3-row-t{font-size:15.5px;line-height:1.5;}
+        .it3-row-w{font-size:12.5px;line-height:1.7;margin-top:7px;max-width:900px;}
+        .it3-row-u{font-size:12.5px;line-height:1.7;padding:9px 12px;margin-top:9px;max-width:900px;}
+        .it3-foot{font-size:11px;padding:12px 0 13px;}
+        .hot-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start;}
+        .hot-card{margin-bottom:0;padding:16px 18px;}
+        .hot-name{font-size:13.5px;}
+        .hot-item{padding:8px 0;transition:background .14s;}
+        .hot-item:hover .hot-t{color:#2563EB;}
+        .hot-t{font-size:12.5px;}
+        .hot-miss{margin-top:12px;font-size:11.5px;}
+        .intel-fl{font-size:12px;}
+      }
+      /* 1028-20 电脑端：全宽自适应（不再限死宽度）+ 卡片随窗口加列 + 悬浮反馈 */
+      @media (min-width:900px){
+        .intel-wrap{max-width:none;width:100%;margin:0 auto;padding:0 0 36px;}
+        .intel-head{margin:6px 0 20px;}
+        .intel-head-t{font-size:24px;letter-spacing:.6px;}
+        .intel-head-s{font-size:12.5px;margin-top:6px;}
+        .intel-head-r{display:flex;gap:8px;align-items:center;}
+        .intel-body{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start;}
+        .intel-side{margin-top:0;position:sticky;top:14px;}
+        .intel-sec-h{margin:24px 0 12px;font-size:14px;}
+        .intel-hero{display:flex;gap:18px;padding:20px 22px 18px;transition:border-color .16s,box-shadow .16s,transform .16s;}
+        .intel-hero:hover{border-color:#BFDBFE;box-shadow:0 10px 26px rgba(37,99,235,.09);transform:translateY(-2px);}
+        .intel-hero-no{display:block;font-size:40px;font-weight:200;color:#DCE4F0;line-height:1;letter-spacing:-1px;flex:none;padding-top:1px;}
+        .intel-hero-bd{flex:1;min-width:0;}
+        .intel-hero-title{font-size:19px;line-height:1.42;}
+        .intel-hero-what{font-size:13px;margin-top:8px;}
+        .intel-hero-use{font-size:13px;padding:9px 12px;margin-top:11px;}
+        .intel-top2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-top:14px;}
+        .intel-top{margin-bottom:0;padding:16px 17px;transition:border-color .16s,box-shadow .16s,transform .16s;}
+        .intel-top:hover{border-color:#BFDBFE;box-shadow:0 10px 24px rgba(37,99,235,.08);transform:translateY(-2px);}
+        .intel-top-title{font-size:14.5px;}
+        .intel-top-what{font-size:12px;}
+        .intel-top-use{font-size:12px;padding:8px 10px;}
+        .intel-feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;}
+        .intel-card{margin-bottom:0;padding:15px 16px;transition:border-color .16s,box-shadow .16s,transform .16s;}
+        .intel-card:hover{border-color:#BFDBFE;box-shadow:0 10px 24px rgba(37,99,235,.08);transform:translateY(-2px);}
+        .intel-card-title{font-size:13.5px;}
+        .intel-card-what{font-size:11.5px;}
+        .intel-card-use{font-size:11.5px;padding:7px 9px;}
+        .intel-tabs{gap:8px;margin-bottom:14px;}
+        .intel-tab{padding:7px 13px;transition:color .15s,background .15s,border-color .15s;}
+        .intel-tab:hover{color:#2563EB;border-color:#BFDBFE;}
+        .intel-adbox{padding:17px 19px;}
+        .intel-signs{padding:16px 19px;}
+        .intel-box{padding:16px 17px;}
+      }
+      /* 更宽的屏：侧栏加宽，主区再多放一列 */
+      @media (min-width:1600px){
+        .intel-body{grid-template-columns:minmax(0,1fr) 336px;gap:28px;}
+      }
+    </style>
+
+    <div class="sheet-mask" id="bcPayMask" data-act="bc-pay-close"></div>
+    <div class="bc-sheet" id="bcPaySheet"></div>
+
+    <section class="page" data-page="scoreset" id="pageScoreSet">
+      <div class="trash-head"><button class="link-btn" data-act="scoreset-back">← 返回设置</button></div>
+      <div class="sec-title">打分设置</div>
+      <div class="card">
+        <div class="set-row">
+          <div style="border:1px dashed #c9d3e0;border-radius:8px;padding:14px;text-align:center;width:100%">
+            <div class="set-desc" style="margin:0">＋ 预留位</div>
+            <div class="set-desc" style="margin:3px 0 0;font-size:11px;color:#a6adb9">以后想加的打分新功能，都加在这个页面里</div>
+          </div>
+        </div>
+      </div>
+      <p class="hint" style="margin:8px 4px 0">这里专门放「打分」相关的设置，以后要加新的打分设置就往这里放。</p>
+    </section>
+
+    <section class="page" data-page="scoremgmt" id="pageScoreMgmt">
+      <div class="trash-head"><button class="link-btn" data-act="scoremgmt-back">← 返回设置</button></div>
+      <div class="sec-title">计分项目</div>
+      <div class="card" id="itemList"></div>
+      <p class="hint" style="margin:8px 4px 0">按住项目左边的「三条杠」上下拖动，可以调整顺序；填打分表时就按这个顺序显示。删除项目会先进回收站，已填的数据都保留，可随时恢复。</p>
+      <div class="card" style="margin-top:10px">
+        <div class="add-row">
+          <input class="input" id="newItem" placeholder="新项目，如 打扫卫生" maxlength="10" autocomplete="off">
+          <select class="input kind-sel" id="newItemKind">
+            <option value="count">次数</option>
+            <option value="rate">评分</option>
+          </select>
+          <button class="add-btn" data-act="add-item">添加</button>
+        </div>
+      </div>
+
+      <div class="sec-title">规则</div>
+      <div class="card">
+        <div class="set-row">
+          <div><div class="set-title">日报必填才能提交打分</div><div class="set-desc">开：不写日报提交不了｜关：不写也能直接提交</div></div>
+          <label class="switch"><input type="checkbox" data-set="requireReport"><span class="track"></span></label>
+        </div>
+        <div class="set-row" style="border-top:1px solid #F0F1F4;margin-top:10px;padding-top:10px">
+          <div><div class="set-title">组长也要写日报</div><div class="set-desc">关掉后，被设为组长的人不写日报也能提交打分</div></div>
+          <label class="switch"><input type="checkbox" data-set="leaderReport"><span class="track"></span></label>
+        </div>
+      </div>
+      <p class="hint" style="margin:8px 4px 0">每天限提交几次、每条记录能改几次，挪到「设置 → 规则」里设置了。</p>
+
+      <div class="sec-title">日报预填模板 <span class="member-note">（成员点开时自动带上，直接在后面写）</span></div>
+      <div class="card">
+        <textarea class="input" id="reportTpl" rows="5" placeholder="例如：&#10;今天干了什么：&#10;今天直播了几场：&#10;今天出了几单：&#10;今天有没有什么收获：" style="width:100%;resize:vertical;line-height:1.6"></textarea>
+        <button class="btn ghost" style="margin-top:10px" data-act="save-tpl">保存模板</button>
+        <p class="hint">成员新增打分时，日报正文会预填这段文字，他们直接在后面补内容；留空 = 不预填。改完记得点保存。</p>
+      </div>
+    </section>
+
+    <section class="page" data-page="datamgmt" id="pageDataMgmt">
+      <div class="trash-head"><button class="link-btn" data-act="datamgmt-back">← 返回设置</button></div>
+      <div class="sec-title">数据管理</div>
+      <div class="card" style="margin-top:10px">
+        <div class="sec-title" style="margin:0 0 6px">换账号迁移 · 全量数据</div>
+        <p class="hint" style="margin:0 0 10px">把全部数据（成员、打分、审批、任务、意见箱、投票、AI 会议等）打包成一个 JSON。换账号恢复应用后，用「全量恢复」把这份 JSON 读回去即可。</p>
+        <button class="btn ghost" data-act="export-all">全量导出（全部数据）</button>
+        <button class="btn ghost" style="margin-top:10px" data-act="import-all">全量恢复（选择备份文件）</button>
+        <div class="set-desc" id="allDataResult" style="margin-top:10px"></div>
+      </div>
+      <input type="file" id="importAllFile" accept=".json,application/json" hidden>
+      <div class="card">
+        <button class="btn ghost" data-act="export">导出备份（JSON）</button>
+        <button class="btn ghost" style="margin-top:10px" data-act="import">导入恢复</button>
+        <div class="set-row trash-entry" data-act="trash-open">
+          <div><div class="set-title">回收站</div><div class="set-desc">删掉的记录先进这里，能找回</div></div>
+          <div class="right"><span id="trashCount">空</span><span class="chev">›</span></div>
+        </div>
+        <div class="set-row" style="border-top:1px solid #F0F1F4;margin-top:10px;padding-top:10px;align-items:center">
+          <div style="flex:1 1 0;min-width:0"><div class="set-title">自动备份</div><div class="set-desc" id="abDesc">关闭状态：开启后每隔设定天数自动导出一次备份文件</div></div>
+          <label class="switch" style="flex:0 0 auto;margin-left:8px"><input type="checkbox" id="abSwitch"><span class="track"></span></label>
+        </div>
+        <div class="set-row" style="border-top:1px solid #F0F1F4;margin-top:10px;padding-top:10px;align-items:center">
+          <div style="flex:1 1 0;min-width:0"><div class="set-title">自动备份间隔</div><div class="set-desc">距上次备份超过这个天数，一进系统就自动导一次</div></div>
+          <select class="input kind-sel" id="abDays" style="flex:0 0 96px;width:96px">
+            <option value="1">每天</option>
+            <option value="7">每 7 天</option>
+            <option value="30">每 30 天</option>
+          </select>
+        </div>
+        <p class="hint">数据保存在本机浏览器里，所有人共用同一份：谁提交、谁修改，别人刷新就能看到。下面的开关也对所有人同时生效。</p>
+      </div>
+    </section>
+    <section class="page" data-page="perms" id="pagePerms">
+      <div class="trash-head"><button class="link-btn" data-act="perms-back">← 返回设置</button></div>
+      <div class="sec-title">角色权限总览</div>
+      <div class="card">
+        <div class="set-row">
+          <div style="flex:1 1 0;min-width:0"><div class="set-title">管理员</div><div class="set-desc">全部权限：成员分组、计分项目、规则、数据、回收站</div></div>
+        </div>
+        <div class="set-row">
+          <div style="flex:1 1 0;min-width:0"><div class="set-title">组长</div><div class="set-desc">查看、代填、修改本组的分（能否代填见下方开关）；可设/换组长</div></div>
+        </div>
+        <div class="set-row">
+          <div style="flex:1 1 0;min-width:0"><div class="set-title">普通成员</div><div class="set-desc">只能填自己的分，能看到排行榜，能改自己的密码</div></div>
+        </div>
+      </div>
+      <div class="sec-title">可开关的权限</div>
+      <div class="card">
+        <div class="set-row">
+          <div style="flex:1 1 0;min-width:0"><div class="set-title">组长可以替本组成员代填</div><div class="set-desc">关闭后，组长只能填自己的分</div></div>
+          <label class="switch"><input type="checkbox" data-set="leaderCanFill"><span class="track"></span></label>
+        </div>
+      </div>
+      <p class="hint" style="margin:8px 4px 0">「指定奖金核算权限」在设置页首页，跟「指定可管理人员」挨着，点进去勾人即可。</p>
+      <p class="hint" style="margin:8px 4px 0">更多权限开关（比如成员能否看别人的记录、能否改已提交的记录）会陆续加到这里，改完马上生效，所有人刷新即可用上新规则。</p>
+    </section>
+    <section class="page" data-page="trash" id="pageTrash"></section>
+
+    
+    <!-- 1120-45 扩展设置中心：功能开关/角色权限/通知规则/健康检查/版本历史/模拟器/AI集成 -->
+                                        
+    <section class="page" data-page="suggest" id="pageSuggest">
+      <div class="trash-head page-head-row"><button class="bk-back" data-act="page-back" data-v="notices"><span class="bk-arr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span><span class="bk-tx">返回工作台</span></button><button class="adm-entry" data-act="admin-entry" hidden></button></div>
+      <div id="suggestBody"></div>
+    </section>
+    <section class="page" data-page="vote" id="pageVote">
+      <div class="trash-head page-head-row"><button class="bk-back" data-act="page-back" data-v="notices"><span class="bk-arr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span><span class="bk-tx">返回工作台</span></button><button class="adm-entry" data-act="admin-entry" hidden></button></div>
+      <div id="voteBody"></div>
+    </section>
+    <section class="page" data-page="tool-admin" id="pageToolAdmin">
+      <div class="trash-head"><button class="link-btn" data-act="tooladmin-back">← 返回设置</button></div>
+      <div id="toolAdminBody"></div>
+    </section>
+          </main>
+</div>
+
+<button class="fab" id="fab" data-act="fab" aria-label="新增打分">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+</button>
+
+<nav class="tabbar" id="tabbar">
+  <i class="tab-ind" id="tabInd"></i>
+  <button class="tab active" data-act="tab" data-v="stats">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 19v-7"/><path d="M12 19V5"/><path d="M19 19v-5"/></svg>
+    <span>统计</span>
+  </button>
+  <button class="tab" data-act="tab" data-v="records">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8.5 6h10.5"/><path d="M8.5 12h10.5"/><path d="M8.5 18h10.5"/><circle cx="4.7" cy="6" r="1.1"/><circle cx="4.7" cy="12" r="1.1"/><circle cx="4.7" cy="18" r="1.1"/></svg>
+    <span>记录</span>
+  </button>
+  <button class="tab" data-act="tab" data-v="notices">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5"/><path d="M5 9v9h14V9"/><path d="M9.5 18v-5h5v5"/></svg>
+    <span>工作台</span>
+    <i class="tab-badge" id="noticeBadge" hidden>0</i>
+    <i class="tab-badge tk-nav-bdg" id="taskNavBadge" hidden>0</i>
+  </button>
+  <button class="tab" data-act="tab" data-v="settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h9"/><path d="M18.5 7H20"/><circle cx="15.7" cy="7" r="2.2"/><path d="M4 17h3.5"/><path d="M13 17h7"/><circle cx="10.2" cy="17" r="2.2"/></svg>
+    <span>设置</span>
+  </button>
+</nav>
+
+<div class="mask" id="mask" data-act="close-sheet"></div>
+
+<div class="sheet" id="sheet">
+  <div class="sheet-head">
+    <div class="sheet-title" id="sheetTitle">新增打分</div>
+    <button type="button" class="item-entry-btn" id="itemEntryBtn" data-act="open-item-panel" hidden>记分项目设置</button>
+    <button class="icon-btn" data-act="close-sheet" aria-label="关闭">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body" id="sheetBody">
+    <div class="field" id="fMemberField">
+      <div class="field-label"><span>成员 <span class="req">*</span><span class="member-note" id="fMemberNote"></span></span></div>
+      <div class="select-wrap">
+        <select id="fMember"></select>
+        <svg class="sel-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+    </div>
+
+    <div id="itemFields"></div>
+
+    <div class="field" id="fReportField">
+      <div class="field-label"><span>日报正文 <span class="req" id="fReportReq">*</span></span><span id="fReportTip" style="font-size:12px;color:var(--text3)"></span></div>
+      <textarea id="fReport" placeholder="今天做了什么、进展到哪一步…"></textarea>
+    </div>
+
+  </div>
+  <!-- 1024-06：记分项目设置面板（原设置页「计分项目」整块搬进来，入口仅管理员可见） -->
+  <div class="sheet-body item-panel" id="itemPanel" hidden>
+    <div class="item-panel-bar">
+      <button type="button" class="link-btn" data-act="close-item-panel">← 返回打分</button>
+      <span class="item-panel-t">记分项目设置</span>
+    </div>
+    <div id="itemPanelBody"></div>
+  </div>
+  <div class="sheet-foot">
+    <div class="total-bar">
+      <span class="lb" id="totalDetail">总分 = 打卡 0 + 出单 0 + 日报 0</span>
+      <span class="val" id="totalVal">0</span>
+    </div>
+    <button class="btn" data-act="save" id="saveBtn">保存</button>
+  </div>
+</div>
+
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+<div class="mask dlg-mask" id="dlgMask" data-act="dlg-cancel"></div>
+<div class="dlg" id="dlg">
+  <div class="sheet-head">
+    <div class="sheet-title" id="dlgTitle"></div>
+    <button class="icon-btn" data-act="dlg-cancel" aria-label="关闭">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body" id="dlgBody"></div>
+  <div class="dlg-foot">
+    <button class="btn ghost" data-act="dlg-cancel">取消</button>
+    <button class="btn" data-act="dlg-ok">确定</button>
+  </div>
+</div>
+<div class="wm-float" id="wmFloat" data-act="wm-float" role="button" aria-label="回到工作方法助手"><span id="wmFloatLeft">--:--</span></div>
+
+<!-- 1129-03 AI 助理：主页悬浮球 + 对话面板，与主播工作台共用设置里的同一份模型配置 -->
+<style>
+.ai-fab{position:fixed;right:18px;bottom:22px;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#5b6cff,#8a4bff);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 8px 24px rgba(91,108,255,.4);cursor:pointer;z-index:9000;user-select:none}
+.ai-fab:active{transform:scale(.94)}
+.ai-panel{position:fixed;right:18px;bottom:84px;width:min(380px,calc(100vw - 36px));height:min(560px,calc(100vh - 110px));background:var(--card,#fff);border:1px solid var(--line,#e6e8ef);border-radius:16px;box-shadow:0 16px 44px rgba(20,24,60,.22);display:none;flex-direction:column;z-index:9001;overflow:hidden;font-size:13px}
+.ai-panel.open{display:flex}
+.ai-ph{padding:13px 15px;border-bottom:1px solid var(--line,#e6e8ef);display:flex;align-items:center;justify-content:space-between}
+.ai-ph b{font-size:15px}
+.ai-ph .ai-x{border:0;background:none;font-size:20px;cursor:pointer;color:var(--text2,#888);line-height:1}
+.ai-msg{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:9px}
+.ai-msg .m{max-width:88%;padding:9px 12px;border-radius:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;font-size:13px}
+.ai-msg .m.u{align-self:flex-end;background:#5b6cff;color:#fff;border-bottom-right-radius:3px}
+.ai-msg .m.a{align-self:flex-start;background:var(--soft,#f2f4fb);color:var(--text,#222);border-bottom-left-radius:3px}
+.ai-chips{padding:0 12px 8px;display:flex;gap:6px;flex-wrap:wrap}
+.ai-chips span{font-size:11.5px;padding:5px 9px;border:1px solid var(--line2,#dfe3ee);border-radius:20px;cursor:pointer;color:var(--text2,#666);white-space:nowrap}
+.ai-chips span:active{background:var(--soft,#f2f4fb)}
+.ai-pi{padding:10px 12px;border-top:1px solid var(--line,#e6e8ef);display:flex;gap:8px;align-items:flex-end}
+.ai-pi textarea{flex:1;resize:none;height:42px;max-height:100px;padding:10px;border:1px solid var(--line2,#dfe3ee);border-radius:10px;font-size:13px;font-family:inherit;background:var(--card,#fff);color:var(--text,#222);line-height:1.4}
+.ai-pi button{border:0;border-radius:10px;background:#5b6cff;color:#fff;padding:0 14px;height:42px;font-size:13px;font-weight:700;cursor:pointer}
+.ai-src{font-size:11px;color:var(--text3,#999);text-align:center;padding:2px 0 8px}
+.ai-notice{margin:10px 12px 0;padding:9px 11px;border-radius:10px;background:#fff4e5;color:#a15c00;font-size:12px;line-height:1.6;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ai-notice[hidden]{display:none}
+.ai-notice-btn{border:0;background:#f59e0b;color:#fff;border-radius:6px;padding:3px 10px;font-size:12px;cursor:pointer}
+.ai-pi textarea:disabled{background:#f5f6f8;color:#a8b0bd;cursor:not-allowed}
+.ai-pi button:disabled{background:#c7ccd8;cursor:not-allowed}
+</style>
+<div class="ai-panel" id="aiPanel">
+  <div class="ai-ph"><b>✦ AI 助手</b><button class="ai-x" data-act="ai-assistant-close" aria-label="关闭">×</button></div>
+  <div class="ai-notice" id="aiNotice" hidden>未配置 API Key，需要先配置才能调用大模型。<button class="ai-notice-btn" data-act="ai-go-config">去配置</button></div>
+  <div class="ai-msg" id="aiMsg"></div>
+  <div class="ai-chips" id="aiChips"></div>
+  <div class="ai-pi"><textarea id="aiInput" placeholder="问点什么…（Enter 发送）"></textarea><button data-act="ai-assistant-send">发送</button></div>
+  <div class="ai-src" id="aiSrc"></div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="boot" id="boot" hidden></div>
+
+<script>
+/* __noStoreFetch: 云接口请求绕过浏览器/CDN缓存，保证下拉刷新拿到最新数据 */
+(function(){
+  if(!window.fetch) return;
+  var of=window.fetch;
+  window.fetch=function(input,init){
+    init=init||{};
+    try{
+      var url=(typeof input==='string')?input:((input&&input.url)||'');
+      if(url.indexOf('/.cloud')>=0){ init.cache='no-store'; }
+    }catch(e){}
+    return of.call(this,input,init);
+  };
+})();
+</script>
+<script src="mocksdk.js"></script>
+    <script src="assets/app.js?v=1219-01"></script>
+</body>
+</html>
