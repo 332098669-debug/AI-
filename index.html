@@ -153,29 +153,21 @@
         
         <section class="st-panel admin-only">
           <div class="st-panel-h"><div><h2>权限与安全</h2><p>限定谁可以管理规则、奖金和数据</p></div><span class="st-badge st-badge-warn">高权限操作</span></div>
-          <div class="st-row" id="toolUserRow" data-act="pick-tool-users">
-            <span class="st-ico" style="--tint:#edf4ff;--tone:#3771c7">管</span>
-            <span class="st-main"><b>指定可管理人员</b><p>勾选哪些组长能进入意见箱和投票后台</p></span>
-            <span class="st-val" id="toolUserDesc">未指定</span><span class="st-chev">›</span>
-          </div>
+
           <div class="st-row" id="bonusPermRow" data-act="pick-bonus-editors">
             <span class="st-ico" style="--tint:#fff3df;--tone:#c58418">奖</span>
             <span class="st-main"><b>指定奖金核算权限</b><p>指定谁可以修改奖金池和分润比例</p></span>
             <span class="st-val" id="bonusEditorDesc">未指定</span><span class="st-chev">›</span>
           </div>
-          <div class="st-row" data-act="go-tool-admin">
-            <span class="st-ico" style="--tint:#f2f3f5;--tone:#7b8796">箱</span>
-            <span class="st-main"><b>意见箱 / 投票后台</b><p>查看意见、回复和投票结果</p></span>
-            <span class="st-val">仅授权管理员</span><span class="st-chev">›</span>
-          </div>
+
           <div class="st-row" data-act="go-perms">
             <span class="st-ico" style="--tint:#f0edff;--tone:#705dce">权</span>
-            <span class="st-main"><b>权限管理</b><p>管理员：全部 · 组长：看本组、代填 · 成员：只填自己</p></span>
+            <span class="st-main"><b>权限管理</b><p>管理员：管理数据 · 年级/教研负责人：管理本组 · 教职工：填写本人</p></span>
             <span class="st-val">进入</span><span class="st-chev">›</span>
           </div>
           <div class="st-row">
             <span class="st-ico" style="--tint:#eaf7f2;--tone:#279073">代</span>
-            <span class="st-main"><b>组长可替本组代填</b><p>关闭后组长只能填自己的分</p></span>
+            <span class="st-main"><b>年级/教研负责人可替本组代填</b><p>关闭后负责人只能填自己的分</p></span>
             <label class="switch"><input type="checkbox" data-set="leaderCanFill"><span class="track"></span></label>
           </div>
         
@@ -805,7 +797,7 @@
           <label class="switch"><input type="checkbox" data-set="requireReport"><span class="track"></span></label>
         </div>
         <div class="set-row" style="border-top:1px solid #F0F1F4;margin-top:10px;padding-top:10px">
-          <div><div class="set-title">组长也要写日报</div><div class="set-desc">关掉后，被设为组长的人不写日报也能提交打分</div></div>
+          <div><div class="set-title">年级/教研负责人也要写日报</div><div class="set-desc">关掉后，被设为年级/教研负责人的人不写日报也能提交打分</div></div>
           <label class="switch"><input type="checkbox" data-set="leaderReport"><span class="track"></span></label>
         </div>
       </div>
@@ -860,7 +852,7 @@
           <div style="flex:1 1 0;min-width:0"><div class="set-title">管理员</div><div class="set-desc">全部权限：成员分组、计分项目、规则、数据、回收站</div></div>
         </div>
         <div class="set-row">
-          <div style="flex:1 1 0;min-width:0"><div class="set-title">组长</div><div class="set-desc">查看、代填、修改本组的分（能否代填见下方开关）；可设/换组长</div></div>
+          <div style="flex:1 1 0;min-width:0"><div class="set-title">年级/教研负责人</div><div class="set-desc">查看、代填、修改本组的分（能否代填见下方开关）；可设/换负责人</div></div>
         </div>
         <div class="set-row">
           <div style="flex:1 1 0;min-width:0"><div class="set-title">普通成员</div><div class="set-desc">只能填自己的分，能看到排行榜，能改自己的密码</div></div>
@@ -869,7 +861,7 @@
       <div class="sec-title">可开关的权限</div>
       <div class="card">
         <div class="set-row">
-          <div style="flex:1 1 0;min-width:0"><div class="set-title">组长可以替本组成员代填</div><div class="set-desc">关闭后，组长只能填自己的分</div></div>
+          <div style="flex:1 1 0;min-width:0"><div class="set-title">年级/教研负责人可以替本组成员代填</div><div class="set-desc">关闭后，负责人只能填自己的分</div></div>
           <label class="switch"><input type="checkbox" data-set="leaderCanFill"><span class="track"></span></label>
         </div>
       </div>
@@ -890,7 +882,7 @@
       <div id="voteBody"></div>
     </section>
     <section class="page" data-page="tool-admin" id="pageToolAdmin">
-      <div class="trash-head"><button class="link-btn" data-act="tooladmin-back">← 返回设置</button></div>
+      <div class="trash-head"><button class="link-btn" data-act="tooladmin-back">← 返回</button></div>
       <div id="toolAdminBody"></div>
     </section>
           </main>
@@ -1037,6 +1029,6 @@
 </script>
 <script src="roster.js?v=1219-02"></script>
 <script src="mocksdk.js?v=1219-02"></script>
-    <script src="assets/app.js?v=1219-02"></script>
+    <script src="assets/app.js?v=1219-school-fix"></script>
 </body>
 </html>
