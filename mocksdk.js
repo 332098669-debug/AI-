@@ -46,17 +46,31 @@ var WorkBuddyCloud = (function(){
       }
       saveStore();
     }
-    // 私有交付包带本地名单；公开仓库只保留空名单。已有成员、密码、回收站记录一律保留。
+    // 名单与权限升级，仅执行一次；不覆盖既有成员、密码、考勤或打分记录。
     var roster = typeof WB_LOCAL_ROSTER !== 'undefined' ? WB_LOCAL_ROSTER : [];
-    if(Array.isArray(roster) && roster.length && !store.local_roster_v2){
+    if(Array.isArray(roster) && roster.length && !store.local_roster_v3){
       var mt = store.t.members || (store.t.members = []);
-      var have = new Set(mt.filter(function(m){return (m.space_id || 'main') === 'main';}).map(function(m){return String(m.name).trim();}));
+      var have = new Map();
+      mt.forEach(function(m){ if((m.space_id || 'main') === 'main'){ if(!m.space_id) m.space_id='main'; have.set(String(m.name).trim(),m); } });
       roster.forEach(function(n){
-        n=String(n).trim(); if(!n || have.has(n)) return;
-        mt.push({id:nextId(mt),space_id:'main',name:n,group_name:'',pwd_hash:'',color_idx:mt.length%12,deleted_at:null,created_at:new Date().toISOString()});
-        have.add(n);
+        n=String(n).trim(); if(!n) return;
+        if(have.has(n)){ var existing=have.get(n); if(existing.deleted_at) existing.deleted_at=null; return; }
+        var m={id:nextId(mt),space_id:'main',name:n,group_name:'',pwd_hash:'',color_idx:mt.length%12,deleted_at:null,created_at:new Date().toISOString()};
+        mt.push(m); have.set(n,m);
       });
-      store.local_roster_v2 = true;
+      var setting=(store.t.app_settings || []).find(function(s){ return (s.space_id || 'main') === 'main'; });
+      if(!setting) throw new Error('主空间设置不存在，名单升级已停止');
+      if(!setting.space_id) setting.space_id='main';
+      var cfg=setting.ext_cfg;
+      if(typeof cfg==='string'){ try{cfg=JSON.parse(cfg);}catch(e){throw new Error('权限配置损坏，请先备份');} }
+      if(!cfg || typeof cfg!=='object' || Array.isArray(cfg)) cfg={};
+      if(!cfg.roleMatrix || typeof cfg.roleMatrix!=='object' || Array.isArray(cfg.roleMatrix)) cfg.roleMatrix={};
+      [['谢云','principal'],['杨正','superadmin']].forEach(function(pair){
+        var m=have.get(pair[0]); if(m && !m.deleted_at) cfg.roleMatrix[String(m.id)]=pair[1];
+      });
+      setting.ext_cfg=JSON.stringify(cfg);
+      store.local_roster_v3=true;
+      store.local_roster_v2=true;
       saveStore();
     }
     return store;

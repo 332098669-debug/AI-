@@ -348,7 +348,7 @@
     backupKeep: 7
   };
   var ROLE_LIST = [
-    { k:'superadmin', n:'超级管理员' }, { k:'admin', n:'管理员' }, { k:'leader', n:'组长' },
+    { k:'principal', n:'校长' }, { k:'superadmin', n:'超级管理员' }, { k:'admin', n:'管理员' }, { k:'leader', n:'组长' },
     { k:'member', n:'普通成员' }, { k:'finance', n:'财务人员' }, { k:'anchor', n:'主播' }
   ];
   var FEATURE_LIST = [
@@ -414,7 +414,7 @@
   function extHasRole(mid, roles){
     var r = extRole(mid);
     if(!r) return false;
-    return roles.indexOf(r) >= 0;
+    return roles.indexOf(r) >= 0 || (r === 'principal' && roles.indexOf('superadmin') >= 0);
   }
   function roleName(k){ for(var i=0;i<ROLE_LIST.length;i++){ if(ROLE_LIST[i].k===k) return ROLE_LIST[i].n; } return '未设置'; }
   /* 配置版本：ext_cfg 内容哈希的短码，作为设置历史里的“版本号” */
@@ -431,7 +431,9 @@
   var auth = { role: null, memberId: null, name: '' };
   var loginMode = 'login';           // login | setpwd
 
-  function isAdmin(){ return auth.role === 'admin'; }
+  function isAdmin(){ return auth.role === 'admin' || (auth.role === 'member' && extHasRole(auth.memberId, ['principal','superadmin','admin'])); }
+  function canManageRoles(){ return !isReadOnly() && (auth.role === 'admin' || (auth.role === 'member' && extHasRole(auth.memberId,['principal','superadmin']))); }
+  function accountRoleName(){ return auth.role === 'admin' ? '超级管理员' : (isAdmin() ? roleName(extRole(auth.memberId)) : (isLeader() ? '组长' : '普通成员')); }
   /* 1116-43 主播工作台权限：管理员，或姓名/分组含「主播」的账号。不改数据结构，纯展示判断 */
   function canAnchor(){
     if(isAdmin()) return true;
@@ -528,14 +530,14 @@
      权限一律以 isAdmin() 优先判定（inScope / openSheet / tkVisible 等都在最前面放行），
      所以绑了 memberId 不会降低、也不会改变管理员权限。 */
   function adminMember(){
-    if(!isAdmin()) return null;
-    var m = auth.memberId ? memberById(auth.memberId) : null;
+    if(auth.role === 'admin' && auth.memberId){ var m = memberById(auth.memberId); if(m) return m; }
+    var m = null;
     if(m) return m;
     var an = String(adminName() || '').trim();
     return an ? memberByName(an) : null;
   }
   async function ensureAdminMember(){
-    if(!isAdmin()) return null;
+    if(auth.role !== 'admin') return null;
     var an = String(adminName() || '').trim();
     if(!an) return null;
     /* 已绑定且记录还在 → 直接用 */
@@ -698,7 +700,7 @@
 
   /* 按身份调整界面：成员看不到「成员」页和后台设置，只能填自己的分 */
   function applyRole(){
-    var member = auth.role === 'member';
+    var member = auth.role === 'member' && !isAdmin();
     recGroupInited = false; /* 换账号登录时按新角色重算记录页默认组 */
     document.body.classList.toggle('role-member', member);
     syncItemEntry();   /* 1024-06：换账号后同步「记分项目设置」入口显隐 */
@@ -715,11 +717,11 @@
     else curPage = 'notices'; /* 没有记住的页面就回首页（工作台） */
     try{ closeDlg(); }catch(e){}
     var shownName = meName();
-    $('acctName').textContent = isAdmin() ? (shownName + '（管理员）') : auth.name;
+    $('acctName').textContent = isAdmin() ? (shownName + '（' + accountRoleName() + '）') : auth.name;
     $('acctRole').textContent = isSpaceUser()
       ? ('子空间管理员：' + spaceLabel() + '内完整权限，数据与其他空间隔离')
       : (isAdmin()
-        ? (isReadOnly() ? '只读查看中：' + spaceLabel() + '，不能修改任何数据' : '最高权限：可以看、改所有人的数据')
+        ? (isReadOnly() ? '只读查看中：' + spaceLabel() + '，不能修改任何数据' : (canManageRoles() ? '最高权限：可以管理所有数据及分配管理员' : '管理员：可以管理数据和派发任务'))
         : (isLeader() ? '组长：可查看、修改本组的分数（代填可在「设置-权限」开关）' : '普通成员：只能填自己的分，能看到排行榜'));
     var av = $('acctAvatar');
     if(av) av.innerHTML = avatarHtml(shownName, 36);
@@ -2288,12 +2290,36 @@
     return list;
   }
 
+  function attendanceSummaryHtml(recs){
+    var seen={}, per={}, scoreCount=0;
+    (recs||[]).forEach(function(r){
+      if(r.deletedAt||r.deleted_at) return;
+      scoreCount++;
+      var g=ckParseGeo(r), id=String(r.memberId), d=ymd(r.createdAt);
+      ['in','out'].forEach(function(k){
+        var p=g[k]; if(!p) return;
+        var key=id+'|'+d+'|'+k;
+        if(!seen[key] || (seen[key].st!=='ok' && p.st==='ok')) seen[key]={id:id,k:k,st:p.st||'ok',name:memberName(r.memberId,r.memberName)};
+      });
+    });
+    var ins=0,outs=0,normal=0,abnormal=0;
+    Object.keys(seen).forEach(function(key){
+      var p=seen[key]; if(p.k==='in') ins++; else outs++;
+      if(p.st==='ok') normal++; else abnormal++;
+      var m=per[p.id]||(per[p.id]={name:p.name,in:0,out:0,ok:0,abn:0});
+      m[p.k]++; if(p.st==='ok') m.ok++; else m.abn++;
+    });
+    var row=function(n,v){return '<div class="sum-item"><span class="k">'+esc(n)+'</span><span class="v">'+v+'</span></div>';};
+    return '<div class="card"><div class="sec-title">打卡及打分统计</div>'+row('打分记录（含自动打卡）',scoreCount+' 条')+row('上班打卡',ins+' 次')+row('下班打卡',outs+' 次')+row('正常打卡',normal+' 次')+row('异常打卡',abnormal+' 次')
+      +'<details><summary>各成员打卡明细</summary>'+Object.keys(per).map(function(k){var m=per[k]; return row(m.name,'早 '+m.in+' / 晚 '+m.out+' / 异常 '+m.abn);}).join('')+'</details></div>';
+  }
+
   function renderStats(){
     var el = $('pageStats');
     checkXiuChanges();   /* 1021-10：每次进统计页刷新晋升/降级快照，保证跑马灯与角标最新 */
     trackXiuMax();       /* 1021-17：记录本人历史最高段位（勋章墙点亮用） */
     checkMedalUnlocks(); /* 1021-52：结算出的新勋章 → 写入铃铛通知 + 播报队列 */
-    if(state.records.length === 0){
+    if(state.records.length === 0 && !state.loaded){
       /* 1129-10：还没拉完就显示「没有打分」会让人误以为数据丢了，先给加载态 */
       if(!state.loaded){
         el.innerHTML = '<div class="empty"><p>正在加载打分数据…</p><p class="hint">第一次打开或刚刷新时需要几秒</p></div>';
@@ -2418,6 +2444,7 @@
         + '</div></div>';
     }
     if(gl.length) html += groupChips(statGroup, 'stat-group', true, true);
+    html += attendanceSummaryHtml(filtered);
 
     /* 1021-49：统计页「进步榜」标签——复用多榜单「进步之星」全套逻辑（本周 vs 上周涨分），
        跑马灯/组别筛选保留，其余标签仍走原来的总分榜单 */
@@ -4025,7 +4052,7 @@
       +'<div class="mh-tabs"><button class="on">成员</button><button data-act="memberhub-go" data-v="members">成员目录</button><button data-act="memberhub-go" data-v="perms">权限设置</button></div>'
       +'<div class="mh-stats">'
       +'<div class="mh-stat"><span>成员总数</span><b>'+members.length+'<small>人</small></b><em>'+groups.length+' 个小组</em></div>'
-      +'<div class="mh-stat"><span>管理员 / 组长</span><b>1 / '+leaderCount+'</b><em>角色与分组独立</em></div>'
+      +'<div class="mh-stat"><span>管理员 / 组长</span><b>'+(members.filter(function(m){return extHasRole(m.id,['principal','superadmin','admin']);}).length+(adminMember()?1:0))+' / '+leaderCount+'</b><em>角色与分组独立</em></div>'
       +'<div class="mh-stat"><span>未设密码</span><b>'+pwdNone+'<small>人</small></b><em>首次登录可自行设置</em></div>'
       +'<div class="mh-stat"><span>当前账期</span><b style="font-size:22px">'+esc(bcPeriodLabel(bcPeriod()))+'</b><em>奖金与考勤同步</em></div>'
       +'</div>'
@@ -4041,7 +4068,7 @@
       +'<div class="mh-members-line">'+recent+'</div>'
       +'</section>'
       +'<section class="mh-panel mh-access"><div class="mh-panel-head"><div><h2>访问规则</h2><p>统一看权限边界</p></div><button class="mh-link" data-act="memberhub-go" data-v="perms">编辑权限</button></div>'
-      +'<div class="mh-rule"><span class="mh-role admin">管理员</span><p>成员、权限、奖金和系统设置完整权限</p></div>'
+      +'<div class="mh-rule"><span class="mh-role admin">管理员</span><p>校长、超级管理员可分配权限；管理员可管理数据和派任务</p></div>'
       +'<div class="mh-rule"><span class="mh-role leader">组长</span><p>查看本组数据、审核本组申请，不改系统权限</p></div>'
       +'<div class="mh-rule"><span class="mh-role member">成员</span><p>查看公开排行，填写自己的数据和申请</p></div>'
       +'</section></aside></div></div>';
@@ -4078,6 +4105,7 @@
         + '<div class="member-main" data-act="member-pwd" data-v="' + m.id + '"><div class="member-name">'
         + '<span class="mn-pill xiu-skip" style="background:' + colorOf(m.name) + '">' + esc(m.name) + '</span>'
         + '<span class="xiu-slot" data-xname="' + esc(m.name) + '"></span>'
+        + (extHasRole(m.id,['principal','superadmin','admin']) ? '<span class="leader-tag">' + esc(roleName(extRole(m.id))) + '</span>' : '')
         + (ledBy.length ? '<span class="leader-tag">' + esc(ledBy.join('、')) + ' 组长</span>' : '') + '</div>'
         + '<div class="member-count">' + n + ' 条记录 · ' + (m.pwdHash ? '已设密码' : '<span class="pwd-none">未设密码</span>') + '</div></div>'
         + '<label class="grp-pick"><select data-act="set-group" data-v="' + m.id + '" aria-label="分组">' + opts + '</select></label>'
@@ -5080,29 +5108,28 @@
   }
 
   /* ---- 角色与权限（按 memberId） ---- */
+  // 复用现有权限设置的管理员行和通用对话框，不新增页面、菜单或布局。
   function renderExtRoles(){
-    var el = $('pageExtRoles'); if(!el) return;
-    if(!isAdmin()){ el.innerHTML = extBack()+extHead('角色与权限','只有管理员可管理')+'<div class="card"><p class="hint">你没有权限访问此页。</p></div>'; return; }
-    var c = extCfgGet(), rm = c.roleMatrix;
-    var rows = (state.members||[]).map(function(m){
-      var cur = rm[String(m.id)] || '';
-      var opts = '<option value="">— 未设置（沿用默认）—</option>' + ROLE_LIST.map(function(r){
+    var page=$('pagePerms'); if(!page) return;
+    var row=page.querySelector('.set-row'); if(!row) return;
+    var title=row.querySelector('.set-title'), desc=row.querySelector('.set-desc');
+    if(title) title.textContent='校长 / 超级管理员 / 管理员';
+    if(desc) desc.textContent=canManageRoles() ? '点击这里分配成员角色：校长与超级管理员可以授权管理员派任务' : '管理员可管理成员、数据及任务；由校长或超级管理员分配角色';
+    if(canManageRoles()){row.dataset.act='open-role-assignment';row.style.cursor='pointer';row.setAttribute('role','button');row.tabIndex=0;}
+    else{delete row.dataset.act;row.style.cursor='';row.removeAttribute('role');row.removeAttribute('tabindex');}
+  }
+  function openRoleAssignment(){
+    if(!canManageRoles()){ toast('只有校长或超级管理员可分配角色'); return; }
+    var rm=extCfgGet().roleMatrix, builtin=adminMember();
+    var rows=(state.members||[]).filter(function(m){return !builtin || String(m.id)!==String(builtin.id);}).map(function(m){
+      var cur=rm[String(m.id)] || '';
+      var opts='<option value="">未设置（沿用默认）</option>'+ROLE_LIST.map(function(r){
         return '<option value="'+r.k+'"'+(cur===r.k?' selected':'')+'>'+r.n+'</option>';
       }).join('');
-      return '<div class="st-row" style="min-height:auto;flex-wrap:wrap"><span class="st-main" style="min-width:140px"><b>'+esc(m.name)+'</b><p>ID '+esc(m.id)+' · '+(esc(m.group)||'未分组')+'</p></span>'
-        + '<select class="input" data-ext-role="'+esc(m.id)+'" style="width:180px;flex:none">'+opts+'</select></div>';
+      return '<div class="set-row"><div style="flex:1;min-width:0"><div class="set-title">'+esc(m.name)+'</div><div class="set-desc">'+esc(m.group||'未分组')+'</div></div>'
+         +'<select class="input" data-ext-role="'+esc(m.id)+'" aria-label="'+esc(m.name)+'的角色" style="width:135px;max-width:48%">'+opts+'</select></div>';
     }).join('');
-    var matrix = ''
-      + '<div style="padding:0 20px 18px;overflow:auto"><table class="ext-matrix"><thead><tr><th>权限项</th><th>超管</th><th>管理员</th><th>组长</th><th>成员</th><th>财务</th><th>主播</th></tr></thead><tbody>'
-      + [['查看成员',1,1,1,1,1,1],['修改成员',1,1,1,0,0,0],['打分',1,1,1,1,0,0],['修改他人记录',1,1,1,0,0,0],
-         ['审批',1,1,1,0,0,0],['修改奖金池',1,1,0,0,1,0],['修改奖金比例',1,1,0,0,1,0],['查看奖金',1,1,1,1,1,1],
-         ['管理权限',1,1,0,0,0,0],['管理数据',1,1,0,0,0,0],['管理主播',1,1,0,0,0,0],['查看系统日志',1,1,0,0,0,0]]
-        .map(function(r){ return '<tr><td>'+r[0]+'</td>'+r.slice(1).map(function(v){ return '<td>'+(v?'<span class="ext-yes">✓</span>':'<span class="ext-no">—</span>')+'</td>'; }).join('')+'</tr>'; }).join('')
-      + '</tbody></table><p class="hint" style="margin-top:10px">说明：超级管理员/管理员为账号原有身份；财务可编辑奖金核算；主播可进主播工作台；组长可进意见箱/投票后台。按成员 ID 授权，改名不影响权限。</p></div>';
-    el.innerHTML = extBack()+extHead('角色与权限','按成员 ID 指定角色，改名不影响；权限在数据处理层校验')
-      + '<div class="st-panel"><div class="st-panel-h"><div><h2>成员角色分配</h2><p>'+(state.members||[]).length+' 名成员 · 修改后点保存</p></div><span class="st-badge">按 memberId</span></div>'+rows
-      + '<div style="padding:0 20px 16px"><button class="st-btn primary" data-act="ext-save-roles">保存角色分配</button></div></div>'
-      + '<div class="st-panel" style="margin-top:14px"><div class="st-panel-h"><div><h2>权限矩阵</h2><p>角色对应的可操作范围（读取真实鉴权逻辑）</p></div></div>'+matrix+'</div>';
+    showDlg('成员角色分配','<p class="hint">校长、超级管理员可分配角色；管理员可发布任务。</p>'+(rows||'<p class="hint">暂无成员</p>'),extSaveRoles);
   }
 
   /* ---- 通知规则 ---- */
@@ -5296,12 +5323,12 @@
     if(ok){ toast('功能开关已保存'); renderExtFeatures(); pcSideRefresh(); }
   }
   async function extSaveRoles(){
-    if(!isAdmin()){ toast('只有管理员可分配角色'); return; }
-    var c=extCfgGet(), before=JSON.stringify(c.roleMatrix), rm={};
-    document.querySelectorAll('[data-ext-role]').forEach(function(sel){ var v=sel.value; if(v) rm[sel.getAttribute('data-ext-role')]=v; });
+    if(!canManageRoles()){ toast('只有校长或超级管理员可分配角色'); return; }
+    var c=extCfgGet(), before=JSON.stringify(c.roleMatrix), rm=Object.assign({}, c.roleMatrix);
+    document.querySelectorAll('[data-ext-role]').forEach(function(sel){ var v=sel.value, id=sel.getAttribute('data-ext-role'); if(v) rm[id]=v; else delete rm[id]; });
     c.roleMatrix=rm;
     var ok=await saveExtCfg(c,'权限管理','角色分配变更',before+' → '+JSON.stringify(rm));
-    if(ok){ toast('角色分配已保存，权限即时生效'); renderExtRoles(); }
+    if(ok){ closeDlg(); toast('角色分配已保存，权限即时生效'); renderExtRoles(); if(!isAdmin()) applyRole(); }
   }
   async function extSaveNotify(){
     var c=extCfgGet();
@@ -15911,6 +15938,7 @@
     s.onerror = function(){
       ckMapState.sdkLoading = false;
       ckMapState.sdkFailed = true;
+      ckMapState.busy = false;
       ckMapState.sdkCbs = [];
       ckMapShowFail('sdk');
     };
@@ -16071,6 +16099,7 @@
       ckMapState.fullClose = null;
     };
   }
+  var ckSubmitting = false;
   function renderAttend(){
     var el = $('pageAttend');
     if(!el) return;
@@ -16108,8 +16137,9 @@
       + '<div class="ck-div"></div>'
       + '<div class="ck-act">' + (doneType ? '今日已打完' : (isOut ? '下班打卡' : '上班打卡')) + '</div>'
       + '</div>';
-    var dotColor = ckScore >= 2 ? '#0FA968' : (ckScore > 0 ? '#e8a13c' : '#e5484d');
-    html += '<div class="ck-state"><span class="dot" style="background:' + dotColor + '"></span>今日打卡 ' + (ckScore >= 2 ? '已完成（2/2）' : (ckScore > 0 ? '还差晚卡（1/2）' : '未打卡（0/2）')) + '</div>';
+    var ckCount=Number(hasIn)+Number(hasOut);
+    var dotColor = ckCount >= 2 ? '#0FA968' : (ckCount > 0 ? '#e8a13c' : '#e5484d');
+    html += '<div class="ck-state"><span class="dot" style="background:' + dotColor + '"></span>今日打卡 '+ckCount+'/2 次 · 打卡得分 '+ckScore+'/2</div>';
 
     /* 异常卡提示条：迟到 / 早退 / 范围外 + 补卡申请入口 */
     if(abn){
@@ -16296,7 +16326,7 @@
     else if(curPage === 'seasoncfg'){ renderSeasonCfg(); }
     else if(curPage === 'medalscfg'){ renderMedalsCfg(); }
     else if(curPage === 'extfeatures'){ renderExtFeatures(); }
-    else if(curPage === 'extroles'){ renderExtRoles(); }
+    else if(curPage === 'extroles' || curPage === 'perms'){ renderSettings(); renderExtRoles(); }
     else if(curPage === 'extnotify'){ renderExtNotify(); }
     else if(curPage === 'extcheck'){ renderExtCheck(); }
     else if(curPage === 'extversion'){ try{ syslogLoad(); }catch(e){} renderExtVersion(); }
@@ -16377,7 +16407,7 @@
     if(!pageAllowed(page)){ if(page !== curPage) toast('该模块已被管理员关闭'); page = 'notices'; }
     /* 1024-08：独立的「我的申请」页已撤销，全部审批事项统一在 OA 审批内办理 */
     if(page === 'myreq') page = 'oa';
-    if(auth.role === 'member'){
+    if(auth.role === 'member' && !isAdmin()){
       /* 后台类页面组长也不进；唯独 tool-admin 由 canToolAdmin() 决定（看开关） */
       if(page === 'trash' || page === 'scoremgmt' || page === 'datamgmt' || page === 'memberhub' || page === 'perms' || page === 'rules' || page === 'scoreset'
          || page === 'syslog' || page === 'noticeadm' || page === 'seasoncfg' || page === 'medalscfg') page = 'stats';
@@ -16679,7 +16709,7 @@
 
   /* ---------- 密码管理 ---------- */
   function openChangePwd(){
-    var isA = isAdmin();
+    var isA = auth.role === 'admin';
     showDlg((isSpaceUser() || auth.spaceMember) ? '修改我的登录密码' : (isA ? '修改管理员密码' : '修改我的密码'),
       '<div class="field"><div class="field-label"><span>新密码（4–16 位数字）</span></div>'
       + '<input class="input" id="npwd" inputmode="numeric" maxlength="16" placeholder="例如 2468" autocomplete="off"></div>'
@@ -16885,7 +16915,7 @@
 
     /* 普通成员：成员栏锁死成本人；组长：可替本组成员代填 */
     var memberField = $('fMemberField');
-    if(auth.role === 'member'){
+    if(auth.role === 'member' && !isAdmin()){
       if(memberField) memberField.hidden = false;
       var note = $('fMemberNote');
       if(isLeader() && leaderCanFill()){
@@ -17026,7 +17056,7 @@
   async function saveRecord(){
     var s = state.settings;
     var wasEdit = !!editingId;
-    var memberId = (auth.role === 'member' && !(isLeader() && leaderCanFill())) ? String(auth.memberId) : $('fMember').value;
+    var memberId = (auth.role === 'member' && !isAdmin() && !(isLeader() && leaderCanFill())) ? String(auth.memberId) : $('fMember').value;
     if(!memberId){ toast('请选择成员'); return; }
     if(auth.role === 'member' && !inScope(memberId)){ toast('只能给自己（组）的成员记分'); return; }
     /* 账期锁定：管理员锁定当月后，本月分数禁止新增/修改 */
@@ -20531,6 +20561,9 @@
 
     /* 考勤打卡：点圆打卡（1020-01） */
     if(act === 'attend-do'){
+      if(ckSubmitting) return;
+      ckSubmitting=true;
+      try{
       if(!auth.memberId){ toast(isAdmin() ? '管理员账号不参与打卡计分，请让成员本人打卡；学校位置和上下班时间由你在本页设置' : '请先登录'); return; }
       var st = state.settings || {};
       if(st.geoLat == null || st.geoLng == null){ toast('还没设置学校位置，请管理员先设置'); return; }
@@ -20575,7 +20608,10 @@
       var ckAbn = ckSt !== 'ok';
       ckG[ckType] = { lat: Math.round(ckLat * 1e5) / 1e5, lng: Math.round(ckLng * 1e5) / 1e5, dist: ckDist, at: ckNow.toISOString(), st: ckSt };
       var ckMe = memberById(auth.memberId);
-      var ckId = ckItemId();
+      if(!ckMe){ toast('当前账号未关联到成员名单'); return; }
+      var ckItem=(state.items||[]).find(function(it){return it.enabled!==false && isCkItem(it);});
+      if(!ckItem){toast('未配置有效打卡计分项，请管理员检查计分项目');return;}
+      var ckId = String(ckItem.id);
       var ckCur = ckRec ? num((ckRec.items || {})[ckId]) : 0;
       var ckNew = ckAbn ? ckCur : Math.min(ckCur + 1, 2);
       var ckItems = {}, ckK;
@@ -20594,7 +20630,8 @@
         : '打卡成功！今日打卡 ' + ckNew + '/2 分');
       await reloadQuiet();
       renderAll();
-      if(curPage === 'attend') renderAttend();   /* 本机版修正：打卡后立即重绘打卡页，异常卡片与补卡入口即时出现 */
+      if(curPage === 'attend') renderAttend();
+      }catch(e){ toast('打卡失败：'+errText(e)); }finally{ ckSubmitting=false; el.disabled=false; }
       return;
     }
     if(act === 'attend-set-co'){
@@ -20910,6 +20947,7 @@
     if(act === 'ext-go'){ go(el.dataset.v); return; }
     if(act === 'ext-back'){ go('settings'); return; }
     if(act === 'ext-save-features'){ extSaveFeatures(); return; }
+    if(act === 'open-role-assignment'){ openRoleAssignment(); return; }
     if(act === 'ext-save-roles'){ extSaveRoles(); return; }
     if(act === 'ext-save-notify'){ extSaveNotify(); return; }
     if(act === 'ext-check-run'){ runExtCheck(); return; }
@@ -21605,7 +21643,7 @@
   })();
 
   /* ---------- 加载与启动 ---------- */
-  var APP_VER = '1219-02';
+  var APP_VER = '1219-03';
   var verEl = $('appVer');
   if(verEl) verEl.textContent = '版本 ' + APP_VER;
   var booting = false;
