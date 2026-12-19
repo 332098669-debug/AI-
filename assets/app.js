@@ -348,9 +348,11 @@
     backupKeep: 7
   };
   var ROLE_LIST = [
-    { k:'principal', n:'校长' }, { k:'superadmin', n:'超级管理员' }, { k:'admin', n:'管理员' }, { k:'leader', n:'组长' },
-    { k:'member', n:'普通成员' }, { k:'finance', n:'财务人员' }, { k:'anchor', n:'主播' }
+    { k:'principal', n:'校长' }, { k:'superadmin', n:'超级管理员' }, { k:'admin', n:'管理员' }, { k:'leader', n:'年级/教研负责人' },
+    { k:'member', n:'教职工' }, { k:'finance', n:'财务人员' }, { k:'anchor', n:'旧业务权限（待调整）' }
   ];
+  var SCHOOL_POSITIONS = ['校长','副校长','教导主任','德育主任','总务主任','少先队大队辅导员','年级组长','教研组长','班主任','普通教师','财务人员','后勤人员'];
+  function schoolPosition(mid){ return extCfgGet().schoolPositions[String(mid)] || (extRole(mid)==='principal'?'校长':(extRole(mid)==='finance'?'财务人员':'')); }
   var FEATURE_LIST = [
     { k:'oa', n:'OA 审批', pg:'oa' }, { k:'task', n:'任务管家', pg:'tasks' },
     { k:'anchor', n:'主播工作台', pg:'anchor' }, { k:'vote', n:'匿名投票', pg:'vote' },
@@ -373,6 +375,7 @@
     return {
       featureFlags: Object.assign({}, d.featureFlags, c.featureFlags || {}),
       roleMatrix: (c.roleMatrix && typeof c.roleMatrix === 'object') ? c.roleMatrix : {},
+      schoolPositions: (c.schoolPositions && typeof c.schoolPositions === 'object') ? c.schoolPositions : {},
       notifRules: Object.assign({}, d.notifRules, c.notifRules || {}),
       aiConfig: Object.assign({}, d.aiConfig, c.aiConfig || {}),
       backupKeep: c.backupKeep || d.backupKeep
@@ -433,7 +436,7 @@
 
   function isAdmin(){ return auth.role === 'admin' || (auth.role === 'member' && extHasRole(auth.memberId, ['principal','superadmin','admin'])); }
   function canManageRoles(){ return !isReadOnly() && (auth.role === 'admin' || (auth.role === 'member' && extHasRole(auth.memberId,['principal','superadmin']))); }
-  function accountRoleName(){ return auth.role === 'admin' ? '超级管理员' : (isAdmin() ? roleName(extRole(auth.memberId)) : (isLeader() ? '组长' : '普通成员')); }
+  function accountRoleName(){ return auth.role === 'admin' ? '超级管理员' : (schoolPosition(auth.memberId) || (isAdmin() ? roleName(extRole(auth.memberId)) : (isLeader() ? '年级/教研负责人' : '教职工'))); }
   /* 1116-43 主播工作台权限：管理员，或姓名/分组含「主播」的账号。不改数据结构，纯展示判断 */
   function canAnchor(){
     if(isAdmin()) return true;
@@ -717,12 +720,12 @@
     else curPage = 'notices'; /* 没有记住的页面就回首页（工作台） */
     try{ closeDlg(); }catch(e){}
     var shownName = meName();
-    $('acctName').textContent = isAdmin() ? (shownName + '（' + accountRoleName() + '）') : auth.name;
+    $('acctName').textContent = shownName + '（' + accountRoleName() + '）';
     $('acctRole').textContent = isSpaceUser()
       ? ('子空间管理员：' + spaceLabel() + '内完整权限，数据与其他空间隔离')
       : (isAdmin()
         ? (isReadOnly() ? '只读查看中：' + spaceLabel() + '，不能修改任何数据' : (canManageRoles() ? '最高权限：可以管理所有数据及分配管理员' : '管理员：可以管理数据和派发任务'))
-        : (isLeader() ? '组长：可查看、修改本组的分数（代填可在「设置-权限」开关）' : '普通成员：只能填自己的分，能看到排行榜'));
+        : (isLeader() ? '年级/教研负责人：可查看、修改本组的分数（代填可在「设置-权限」开关）' : '教职工：只能填自己的分，能看到排行榜'));
     var av = $('acctAvatar');
     if(av) av.innerHTML = avatarHtml(shownName, 36);
     applyRole();
@@ -1008,15 +1011,7 @@
   }
   /* 谁能进意见箱/投票后台：管理员永远可以；被指定的组长才可以 */
   function canToolAdmin(){
-    if(isAdmin()) return true;
-    if(extHasRole(auth.memberId, ['leader','superadmin','admin'])) return true;
-    if(auth.role !== 'member') return false;
-    var my = normName(auth.name);
-    if(!my) return false;
-    if(!toolUserList().some(function(n){ return normName(n) === my; })) return false;
-    /* 安全兜底：名单里只可能是组长；若此人已不是组长（被撤换），立即失效 */
-    if(Object.keys(state.groups.filter(function(g){ return g.leaderId != null; })).length === 0) return true;
-    return state.groups.some(function(g){ return String(g.leaderId) === String(auth.memberId); });
+    return !isReadOnly() && (auth.role === 'admin' || (auth.role === 'member' && extRole(auth.memberId) === 'superadmin'));
   }
   /* ---------- 奖金核算编辑权限（1019-10） ----------
      默认只有超级管理员能编辑；管理员可在「设置-权限管理」里勾选指定成员（如组长）
@@ -2444,7 +2439,7 @@
         + '</div></div>';
     }
     if(gl.length) html += groupChips(statGroup, 'stat-group', true, true);
-    html += attendanceSummaryHtml(filtered);
+    /* 打卡统计在考勤模块，数据统计保留原排行布局。 */
 
     /* 1021-49：统计页「进步榜」标签——复用多榜单「进步之星」全套逻辑（本周 vs 上周涨分），
        跑马灯/组别筛选保留，其余标签仍走原来的总分榜单 */
@@ -3429,7 +3424,7 @@
     if(!side) return;
     pcSideEnsure();                     /* 布局/登录身份变了才重建分组 */
     var btns = side.querySelectorAll('button[data-v]');
-    var activePage = (page === 'members' || page === 'extroles' || page === 'fission' || page === 'syslog') ? 'memberhub' : page;
+    var activePage = page === 'tool-admin' ? (taTab === 'poll' ? 'vote' : 'suggest') : (page === 'members' || page === 'extroles' || page === 'fission' || page === 'syslog') ? 'memberhub' : page;
     for(var i = 0; i < btns.length; i++){
       var b = btns[i];
       if(b.getAttribute('data-admin') === '1') b.style.display = isAdmin() ? '' : 'none';
@@ -3956,7 +3951,7 @@
           +   '<i class="grp-dot" style="background:' + colorOf(g) + '"></i>'
           +   '<div style="flex:1 1 0;min-width:0">'
           +     '<div style="font-weight:600;font-size:15.5px">' + esc(g) + '<span class="grp-count">' + members.length + ' 人</span></div>'
-          +     '<div class="grp-leader" style="margin-top:3px"><span class="grp-leader-name" style="font-size:13px">' + (leaderM ? '组长 ' + esc(leaderM.name) : '本组还没设组长') + '</span></div>'
+          +     '<div class="grp-leader" style="margin-top:3px"><span class="grp-leader-name" style="font-size:13px">' + (leaderM ? '组长 ' + esc(leaderM.name) : '本组还没设负责人') + '</span></div>'
           +   '</div>' + btn
           + '</div>'
           + (others.length
@@ -3970,7 +3965,7 @@
     if(pend){
       html += '<div class="sec-title">我的申请</div>'
         + '<div class="card" style="padding:12px 14px">'
-        +   '<div style="font-size:14.5px">申请加入「<b>' + esc(pend.targetGroup || '') + '</b>」 <span class="sg-status 待处理">待组长审批</span></div>'
+        +   '<div style="font-size:14.5px">申请加入「<b>' + esc(pend.targetGroup || '') + '</b>」 <span class="sg-status 待处理">待负责人审批</span></div>'
         +   '<div class="set-desc" style="margin-top:3px">' + esc(fmtTime(pend.createdAt)) + ' 提交 · 通过后这里会自动变成你的小组</div>'
         + '</div>';
     }else{
@@ -4005,8 +4000,8 @@
       + (leaderM
         ? '<div class="grp-leader">' + avatarHtml(leaderM.name, 30)
           + '<span class="grp-leader-name">' + esc(leaderM.name) + '</span>'
-          + '<span class="leader-tag">组长</span></div>'
-        : '<div class="grp-leader"><span class="grp-leader-none">本组还没设组长</span></div>')
+          + '<span class="leader-tag">负责人</span></div>'
+        : '<div class="grp-leader"><span class="grp-leader-none">本组还没设负责人</span></div>')
       + (others.length
         ? '<div class="grp-members">' + others.map(function(m){
             return '<span class="mem-chip' + (String(m.id) === String(auth.memberId) ? ' me' : '') + '" style="background:' + colorOf(m.name) + '">' + esc(m.name) + '</span>';
@@ -4052,7 +4047,7 @@
       +'<div class="mh-tabs"><button class="on">成员</button><button data-act="memberhub-go" data-v="members">成员目录</button><button data-act="memberhub-go" data-v="perms">权限设置</button></div>'
       +'<div class="mh-stats">'
       +'<div class="mh-stat"><span>成员总数</span><b>'+members.length+'<small>人</small></b><em>'+groups.length+' 个小组</em></div>'
-      +'<div class="mh-stat"><span>管理员 / 组长</span><b>'+(members.filter(function(m){return extHasRole(m.id,['principal','superadmin','admin']);}).length+(adminMember()?1:0))+' / '+leaderCount+'</b><em>角色与分组独立</em></div>'
+      +'<div class="mh-stat"><span>管理员 / 年级教研负责人</span><b>'+(members.filter(function(m){return extHasRole(m.id,['principal','superadmin','admin']);}).length+(adminMember()?1:0))+' / '+leaderCount+'</b><em>角色与分组独立</em></div>'
       +'<div class="mh-stat"><span>未设密码</span><b>'+pwdNone+'<small>人</small></b><em>首次登录可自行设置</em></div>'
       +'<div class="mh-stat"><span>当前账期</span><b style="font-size:22px">'+esc(bcPeriodLabel(bcPeriod()))+'</b><em>奖金与考勤同步</em></div>'
       +'</div>'
@@ -4060,7 +4055,7 @@
       +'<section class="mh-panel"><div class="mh-panel-head"><div><h2>入口</h2><p>点击进入现有功能，原操作逻辑和页面保持不变</p></div><span class="mh-badge">管理员</span></div>'
       +'<div class="mh-card-list">'
       +card('mh-members','members','人','成员目录','添加成员、分组、改名和查看未设密码成员','进入','blue')
-      +card('mh-perms','perms','权','权限设置','指定可管理人员、奖金核算编辑权限和访问规则','进入','violet')
+      +card('mh-perms','perms','权','权限设置','学校职务分配、系统权限及奖金核算编辑权限','进入','violet')
       +'</div></section>'
       +'<aside class="mh-side">'
       +'<section class="mh-panel mh-overview"><div class="mh-panel-head"><div><h2>学校概况</h2><p>'+groups.length+' 个小组 · '+members.length+' 名成员</p></div><button class="mh-link" data-act="memberhub-go" data-v="members">全部成员</button></div>'
@@ -4069,7 +4064,7 @@
       +'</section>'
       +'<section class="mh-panel mh-access"><div class="mh-panel-head"><div><h2>访问规则</h2><p>统一看权限边界</p></div><button class="mh-link" data-act="memberhub-go" data-v="perms">编辑权限</button></div>'
       +'<div class="mh-rule"><span class="mh-role admin">管理员</span><p>校长、超级管理员可分配权限；管理员可管理数据和派任务</p></div>'
-      +'<div class="mh-rule"><span class="mh-role leader">组长</span><p>查看本组数据、审核本组申请，不改系统权限</p></div>'
+      +'<div class="mh-rule"><span class="mh-role leader">年级/教研负责人</span><p>查看负责组的数据、审核组内申请，不改系统权限</p></div>'
       +'<div class="mh-rule"><span class="mh-role member">成员</span><p>查看公开排行，填写自己的数据和申请</p></div>'
       +'</section></aside></div></div>';
   }
@@ -4105,8 +4100,8 @@
         + '<div class="member-main" data-act="member-pwd" data-v="' + m.id + '"><div class="member-name">'
         + '<span class="mn-pill xiu-skip" style="background:' + colorOf(m.name) + '">' + esc(m.name) + '</span>'
         + '<span class="xiu-slot" data-xname="' + esc(m.name) + '"></span>'
-        + (extHasRole(m.id,['principal','superadmin','admin']) ? '<span class="leader-tag">' + esc(roleName(extRole(m.id))) + '</span>' : '')
-        + (ledBy.length ? '<span class="leader-tag">' + esc(ledBy.join('、')) + ' 组长</span>' : '') + '</div>'
+        + (schoolPosition(m.id) ? '<span class="leader-tag">' + esc(schoolPosition(m.id)) + '</span>' : (extHasRole(m.id,['principal','superadmin','admin']) ? '<span class="leader-tag">' + esc(roleName(extRole(m.id))) + '</span>' : ''))
+        + (ledBy.length ? '<span class="leader-tag">' + esc(ledBy.join('、')) + ' 负责人</span>' : '') + '</div>'
         + '<div class="member-count">' + n + ' 条记录 · ' + (m.pwdHash ? '已设密码' : '<span class="pwd-none">未设密码</span>') + '</div></div>'
         + '<label class="grp-pick"><select data-act="set-group" data-v="' + m.id + '" aria-label="分组">' + opts + '</select></label>'
         + '<button class="del-btn" data-act="member-rename" data-v="' + m.id + '" aria-label="改名字">'
@@ -4152,7 +4147,7 @@
         + (leaderM
           ? '<div class="grp-leader">' + avatarHtml(leaderM.name, 30)
             + '<span class="grp-leader-name">' + esc(leaderM.name) + '</span>'
-            + '<span class="leader-tag">组长</span></div>'
+            + '<span class="leader-tag">负责人</span></div>'
           : '')
         + (others.length
           ? '<div class="grp-members">' + others.map(function(m){
@@ -4248,8 +4243,8 @@
         : allIn;
       var leadHtml = leaderM
         ? '<div class="org-lead"><span class="org-kid" style="background:' + colorOf(leaderM.name) + '">' + esc(leaderM.name) + '</span>'
-          + '<span class="leader-tag">组长</span></div>'
-        : (isAdmin() ? '<div class="org-setlead">＋ 设组长</div>' : '<div class="org-setlead">本组还没设组长</div>');
+          + '<span class="leader-tag">负责人</span></div>'
+        : (isAdmin() ? '<div class="org-setlead">＋ 设组长</div>' : '<div class="org-setlead">本组还没设负责人</div>');
       var kids = members.map(function(m){
         return '<span class="org-kid" style="background:' + colorOf(m.name) + '">' + esc(m.name) + '</span>';
       }).join('');
@@ -4951,8 +4946,8 @@
     if(ds) ds.textContent = '每条记录可修改 ' + (state.settings.editQuota == null ? 1 : Number(state.settings.editQuota)) + ' 次';
     if($('sumBadge')) $('sumBadge').textContent = badgeDefs().length + ' 枚勋章';
     if($('sumSeason')) $('sumSeason').textContent = seasonOf(new Date()).name + ' · ' + seasonBaseYear() + ' 年起';
-    var tu = namesOf(state.settings.toolAdminUsers), be = namesOf(state.settings.bonusEditors);
-    if($('sumAdmins')) $('sumAdmins').textContent = tu.length + ' 人';
+    var tu = Object.keys(extCfgGet().roleMatrix).filter(function(id){return extRole(id)==='superadmin';}), be = namesOf(state.settings.bonusEditors);
+    if($('sumAdmins')) $('sumAdmins').textContent = (tu.length + 1) + ' 人';
     if($('sumAdminsSub')) $('sumAdminsSub').textContent = be.length + ' 人可编辑奖金核算';
     /* 1120-45：高级配置入口右侧值，全部读真实配置 */
     try{
@@ -4979,8 +4974,8 @@
     }
     if($('cfgDataS')) $('cfgDataS').textContent = '共 ' + (state.records || []).filter(function(r){ return !r.deletedAt; }).length + ' 条打分记录已入库';
     if($('cfgPermS')){
-      var a = namesOf(state.settings.toolAdminUsers).length, b = namesOf(state.settings.bonusEditors).length;
-      $('cfgPermS').textContent = a + ' 名管理人员 · ' + b + ' 人可编辑奖金';
+      var a = Object.keys(extCfgGet().roleMatrix).filter(function(id){return extRole(id)==='superadmin';}).length + 1, b = namesOf(state.settings.bonusEditors).length;
+      $('cfgPermS').textContent = a + ' 名超级管理员 · ' + b + ' 人可编辑奖金';
     }
     if($('cfgBakT') && $('cfgBakS')){
       var c0 = autoBackupCfg();
@@ -5113,8 +5108,8 @@
     var page=$('pagePerms'); if(!page) return;
     var row=page.querySelector('.set-row'); if(!row) return;
     var title=row.querySelector('.set-title'), desc=row.querySelector('.set-desc');
-    if(title) title.textContent='校长 / 超级管理员 / 管理员';
-    if(desc) desc.textContent=canManageRoles() ? '点击这里分配成员角色：校长与超级管理员可以授权管理员派任务' : '管理员可管理成员、数据及任务；由校长或超级管理员分配角色';
+    if(title) title.textContent='学校职务与权限分配';
+    if(desc) desc.textContent=canManageRoles() ? '点击设置校长、副校长、主任、班主任等职务，并单独分配系统权限' : '管理员可管理成员、数据及任务；由校长或超级管理员分配角色';
     if(canManageRoles()){row.dataset.act='open-role-assignment';row.style.cursor='pointer';row.setAttribute('role','button');row.tabIndex=0;}
     else{delete row.dataset.act;row.style.cursor='';row.removeAttribute('role');row.removeAttribute('tabindex');}
   }
@@ -5123,13 +5118,15 @@
     var rm=extCfgGet().roleMatrix, builtin=adminMember();
     var rows=(state.members||[]).filter(function(m){return !builtin || String(m.id)!==String(builtin.id);}).map(function(m){
       var cur=rm[String(m.id)] || '';
-      var opts='<option value="">未设置（沿用默认）</option>'+ROLE_LIST.map(function(r){
+      var opts='<option value="">未设置（沿用默认）</option>'+ROLE_LIST.filter(function(r){return r.k !== 'anchor' || cur === 'anchor';}).map(function(r){
         return '<option value="'+r.k+'"'+(cur===r.k?' selected':'')+'>'+r.n+'</option>';
       }).join('');
-      return '<div class="set-row"><div style="flex:1;min-width:0"><div class="set-title">'+esc(m.name)+'</div><div class="set-desc">'+esc(m.group||'未分组')+'</div></div>'
-         +'<select class="input" data-ext-role="'+esc(m.id)+'" aria-label="'+esc(m.name)+'的角色" style="width:135px;max-width:48%">'+opts+'</select></div>';
+      var pos=schoolPosition(m.id);
+      var posOpts='<option value="">未设置职务</option>'+SCHOOL_POSITIONS.map(function(p){return '<option value="'+esc(p)+'"'+(p===pos?' selected':'')+'>'+esc(p)+'</option>';}).join('');
+      return '<div class="set-row" style="flex-wrap:wrap"><div style="flex:1;min-width:0"><div class="set-title">'+esc(m.name)+'</div><div class="set-desc">'+esc(m.group||'未分组')+'</div></div>'
+         +'<div style="display:flex;flex-wrap:wrap;gap:6px;width:100%;"><label style="flex:1;min-width:120px">职务<select class="input" data-school-position="'+esc(m.id)+'" style="width:100%">'+posOpts+'</select></label><label style="flex:1;min-width:120px">权限<select class="input" data-ext-role="'+esc(m.id)+'" aria-label="'+esc(m.name)+'的角色" style="width:100%">'+opts+'</select></label></div></div>';
     }).join('');
-    showDlg('成员角色分配','<p class="hint">校长、超级管理员可分配角色；管理员可发布任务。</p>'+(rows||'<p class="hint">暂无成员</p>'),extSaveRoles);
+    showDlg('学校职务与权限分配','<p class="hint">职务和系统权限分别设置，职务不会自动提升权限。负责人仍按实际所管年级或教研组授权。</p>'+(rows||'<p class="hint">暂无成员</p>'),extSaveRoles);
   }
 
   /* ---- 通知规则 ---- */
@@ -5327,8 +5324,11 @@
     var c=extCfgGet(), before=JSON.stringify(c.roleMatrix), rm=Object.assign({}, c.roleMatrix);
     document.querySelectorAll('[data-ext-role]').forEach(function(sel){ var v=sel.value, id=sel.getAttribute('data-ext-role'); if(v) rm[id]=v; else delete rm[id]; });
     c.roleMatrix=rm;
+    var sp=Object.assign({},c.schoolPositions);
+    document.querySelectorAll('[data-school-position]').forEach(function(sel){var id=sel.getAttribute('data-school-position');if(SCHOOL_POSITIONS.indexOf(sel.value)>=0)sp[id]=sel.value;else delete sp[id];});
+    c.schoolPositions=sp;
     var ok=await saveExtCfg(c,'权限管理','角色分配变更',before+' → '+JSON.stringify(rm));
-    if(ok){ closeDlg(); toast('角色分配已保存，权限即时生效'); renderExtRoles(); if(!isAdmin()) applyRole(); }
+    if(ok){ closeDlg(); toast('角色分配已保存，权限即时生效'); renderExtRoles(); renderMembers(); applyRole(); }
   }
   async function extSaveNotify(){
     var c=extCfgGet();
@@ -16407,6 +16407,7 @@
     if(!pageAllowed(page)){ if(page !== curPage) toast('该模块已被管理员关闭'); page = 'notices'; }
     /* 1024-08：独立的「我的申请」页已撤销，全部审批事项统一在 OA 审批内办理 */
     if(page === 'myreq') page = 'oa';
+    if(page === 'tool-admin' && !canToolAdmin()) page = 'stats';
     if(auth.role === 'member' && !isAdmin()){
       /* 后台类页面组长也不进；唯独 tool-admin 由 canToolAdmin() 决定（看开关） */
       if(page === 'trash' || page === 'scoremgmt' || page === 'datamgmt' || page === 'memberhub' || page === 'perms' || page === 'rules' || page === 'scoreset'
@@ -16416,7 +16417,7 @@
     /* 进入意见箱/投票/奖金核算/冠军记录时记住上一页，返回时回原处 */
     if(page === 'suggest' || page === 'vote' || page === 'champs' || page === 'bonusc'
        || page === 'season' || page === 'boards' || page === 'medals' || page === 'archive'){
-      if(curPage && curPage !== page) backFrom[page] = curPage;
+      if(curPage && curPage !== page && curPage !== 'tool-admin') backFrom[page] = curPage;
       try{ localStorage.setItem('scoreApp.backFrom', JSON.stringify(backFrom)); }catch(e){}
       syncBackLabel();
     }
@@ -16807,9 +16808,9 @@
         + (leaderM
           ? '<div class="grp-leader">' + avatarHtml(leaderM.name, 26)
             + '<span class="grp-leader-name">' + esc(leaderM.name) + '</span>'
-            + '<span class="leader-tag">组长</span>'
+            + '<span class="leader-tag">负责人</span>'
             + '<button class="chip-x gray" data-act="member-ungroup" data-v="' + leaderM.id + '" aria-label="把组长移出本组">&times;</button></div>'
-          : '<div class="grp-leader"><span class="grp-leader-none">组长未设，点右边「设组长」</span></div>')
+          : '<div class="grp-leader"><span class="grp-leader-none">负责人未设，点右边「设负责人」</span></div>')
         + (others.length
           ? '<div class="grp-members">' + others.map(function(m){
               return '<span class="mem-chip has-x" style="background:' + colorOf(m.name) + '">'
@@ -16819,7 +16820,7 @@
           : '')
         + '</div>'
         + '<div class="item-right">'
-        + '<button class="mini-btn" data-act="group-leader" data-v="' + esc(g) + '">设组长</button>'
+        + '<button class="mini-btn" data-act="group-leader" data-v="' + esc(g) + '">设负责人</button>'
         + '<button class="x-btn" data-act="group-del" data-v="' + esc(g) + '" aria-label="删除分组">'
         + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16"/><path d="M9.5 7V5.5h5V7"/><path d="M6.5 7l.9 12.1a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4L17.5 7"/></svg>'
         + '</button></div></div>';
@@ -20214,8 +20215,8 @@
     /* ---------- 意见箱 & 匿名投票（内置） ---------- */
     if(act === 'go-suggest'){ go('suggest'); return; }
     if(act === 'go-vote'){ go('vote'); return; }
-    if(act === 'go-tool-admin'){ go('tool-admin'); return; }
-    if(act === 'pick-tool-users'){ openToolUserPicker(); return; }
+    if(act === 'go-tool-admin'){ return; }
+    if(act === 'pick-tool-users'){ return; }
     if(act === 'pick-bonus-editors'){ openBonusEditorPicker(); return; }
 
     if(act === 'sg-mgmt-toggle'){
@@ -20224,15 +20225,16 @@
       var sb=document.getElementById('sgMgmtBody'); if(sb) sb.style.display=open?'block':'none';
       return;
     }
-    if(act === 'tooladmin-back'){ go('settings'); return; }
+    if(act === 'tooladmin-back'){ go(taTab === 'poll' ? 'vote' : 'suggest', false, true); return; }
     if(act === 'sg-submit'){ sgSubmit(); return; }
     if(act === 'sg-track'){ sgTrack(); return; }
     if(act === 'sg-follow'){ sgFollow(el); return; }
     if(act === 'vote-do'){ voteDo(el); return; }
     if(act === 'admin-entry'){ openAdminEntry(); return; }
+    if((act.indexOf('ta-') === 0 || act === 'leader-newpoll' || act === 'sg-closepoll') && !canToolAdmin()){ toast('仅超级管理员可管理'); return; }
     if(act === 'leader-newpoll'){ openLeaderNewPoll(); return; }
     if(act === 'sg-closepoll'){ sgClosePoll(el); return; }
-    if(act === 'ta-tab'){ taTab = el.dataset.v; renderToolAdmin(); return; }
+    if(act === 'ta-tab'){ return; }
     if(act === 'ta-newpoll'){ taNewPoll(); return; }
     if(act === 'ta-save'){ taSave(el); return; }
     if(act === 'ta-export'){ taExport(); return; }
@@ -21738,6 +21740,7 @@
   /* ==================== 意见箱 & 匿名投票（内置） ==================== */
   var SUG_CATS = ["其他","薪酬福利","工作环境","管理制度","职业发展","团队协作"];
   var taTab = 'sug';
+  try{ if(sessionStorage.getItem('school.toolAdminTab') === 'poll') taTab='poll'; }catch(e){}
   function normName(s){ return (s||'').replace(/\s+/g,'').toUpperCase(); }
   function nowStr(){ var d=new Date(), p=function(n){return (n<10?'0':'')+n;}; return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes()); }
   function genSugCode(){ var a='23456789ABCDEFGHJKLMNPQRSTUVWXYZ', s=''; for(var i=0;i<6;i++) s+=a.charAt(Math.floor(Math.random()*a.length)); return s; }
@@ -21841,15 +21844,15 @@
   }
 
   /* 谁能看见右上角这个入口：管理员 + 被任命为组长的人；普通成员完全看不到 */
-  function canSeeAdminEntry(){ return isAdmin() || isLeader(); }
+  function canSeeAdminEntry(){ return canToolAdmin(); }
   /* 右上角按钮：管理员显示「管理员后台」，组长显示「进入后台」，普通成员整个按钮隐藏 */
   function syncAdminEntry(){
     var show = canSeeAdminEntry();
-    var t = isAdmin() ? '管理员后台' : '进入后台';
     var svg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
     document.querySelectorAll('.adm-entry').forEach(function(b){
       b.hidden = !show;
       if(!show) return;
+      var t = b.closest('#pageVote') ? '投票管理' : '意见管理';
       if(b.dataset.t === t) return;
       b.dataset.t = t;
       b.innerHTML = svg + t;
@@ -21887,7 +21890,7 @@
       });
       /* 组长：本组投票入口 */
       var leadHead='';
-      if(isLeader() && myLedGroups().length){
+      if(canToolAdmin() && isLeader() && myLedGroups().length){
         leadHead = '<div class="card" style="margin-bottom:10px">' +
           '<button class="btn" data-act="leader-newpoll" style="width:100%">＋ 发起本组投票</button>' +
           '<div class="set-desc" style="margin-top:8px">你发起的投票只有「'+esc(myLedGroups().join('、'))+'」的成员能看到、能投票，别的组看不到。</div>' +
@@ -21931,7 +21934,7 @@
     var scopeTag = p.scope_group
       ? '<div class="scope-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>本组组长组内发起的匿名投票 · 仅「'+esc(p.scope_group)+'」成员可见</div>'
       : '';
-    var ownerClose = (p.scope_group && auth.role==='member' && String(p.created_by||'')===String(auth.name||''))
+    var ownerClose = (canToolAdmin() && p.scope_group && auth.role==='member' && String(p.created_by||'')===String(auth.name||''))
       ? '<button class="mini-btn" data-act="sg-closepoll" data-pid="'+esc(p.id)+'" style="margin-top:10px">结束这个投票</button>'
       : '';
     wrap.innerHTML =
@@ -22001,10 +22004,11 @@
 
   /* 右上角「进入后台」：管理员直接进；组长看有没有被指定管理（没指定就提示找管理员开权限） */
   function openAdminEntry(){
-    if(!canSeeAdminEntry()){ toast('只有管理员和组长能进后台'); return; }
-    if(isAdmin()){ go('tool-admin'); return; }
-    if(canToolAdmin()){ go('tool-admin'); return; }
-    toast('你还没被指定管理意见箱/投票后台，请让管理员在「设置-权限」里勾选你的名字');
+    if(!canToolAdmin()){ toast('仅超级管理员可管理'); return; }
+    if(curPage !== 'suggest' && curPage !== 'vote') return;
+    taTab = curPage === 'vote' ? 'poll' : 'sug';
+    try{ sessionStorage.setItem('school.toolAdminTab',taTab); }catch(e){}
+    go('tool-admin');
   }
 
   /* 组长：发起本组投票 */
@@ -22030,13 +22034,12 @@
   /* ---------- 管理后台（管理员；组长开开关后也可进） ---------- */
   function renderToolAdmin(){
     var b=$('toolAdminBody'); if(!b) return;
-    if(!canToolAdmin()){ b.innerHTML='<div class="card"><div class="set-desc">只有管理员（或被管理员指定的人）能进这里</div></div>'; return; }
-    b.innerHTML =
-      '<div class="ta-tabs">' +
-        '<div class="ta-tab'+(taTab==='sug'?' active':'')+'" data-act="ta-tab" data-v="sug">意见管理</div>' +
-        '<div class="ta-tab'+(taTab==='poll'?' active':'')+'" data-act="ta-tab" data-v="poll">投票管理</div>' +
-      '</div>' +
-      '<div id="taBody"></div>';
+    if(!canToolAdmin()){ b.innerHTML='<div class="card"><div class="set-desc">仅超级管理员可管理</div></div>'; return; }
+    var tab = taTab === 'poll' ? '投票' : '意见';
+    var back = $('pageToolAdmin').querySelector('[data-act="tooladmin-back"]');
+    if(back) back.textContent = '← 返回' + (taTab === 'poll' ? '投票表决' : '意见信箱');
+    if($('pageTitle')) $('pageTitle').textContent = tab + '管理';
+    b.innerHTML = '<div id="taBody"></div>';
     if(taTab==='sug') renderTaSug(); else renderTaPoll();
   }
 
@@ -22212,6 +22215,7 @@
   }
 
   function taNewPoll(scopeArg){
+    if(!canToolAdmin()){ toast('仅超级管理员可新建投票'); return; }
     var isA = isAdmin();
     var led = myLedGroups();
     if(!isA && !led.length){ toast('只有管理员或组长能发起投票'); return; }
